@@ -27,8 +27,9 @@ Measured on an A1:
 
   Head                                   Right(+X) Left(-X) Back(+Y) Front(-Y)  Head check then allows
   -------------------------------------  --------- -------- -------- ---------  ------------------------------
-  STOCK A1: part fan, ducts and          10        10       10       10        9.5 deg all round: gentle
-  silicone sock fitted (10 or less)                                             curved tops and the extras
+  STOCK A1: part fan, ducts and          10        10        8       10        9 sides/front, 7 back, 5.5 on
+  silicone sock fitted                                                          the worst diagonal: gentle
+                                                                                curved tops and the extras
                                                                                 only; no tilted, conical or
                                                                                 conformal layers
   MODIFIED A1: part fan, ducts and       45        45       38       45        43.8 sides/front, 36.8 back,
@@ -51,7 +52,7 @@ a curved ramp = that angle is too high.
 
 3. WORKFLOW
 -----------
-Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: stock A1 ~9.5 deg; with the
+Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: stock A1 5.5-9 deg; with the
 fan and sock off ~31 deg in the worst direction, up to ~44 to the sides), Tilted layers (overhangs and leaning parts via cut planes), Conical (mushrooms, flared rims; or
 inward over a cavity), Conformal (wavy/domed tops on a taller part; steeper than "Steepest layer slope" ends
 in steps; "Finish with curved top shells" 3 makes the top curved shells over the real top instead), Flat +

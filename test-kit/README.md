@@ -19,7 +19,7 @@ the stock head only test 1 and the extras E1–E5 work: the head check keeps the
 |---|---|---|
 | +X side (right) | 45° | 10° or less |
 | −X side (left) | 45° | 10° or less |
-| +Y side (back) | 38° | 10° or less |
+| +Y side (back) | 38° | 8° or less |
 | −Y side (front) | 45° | 10° or less |
 | Hotend envelope radius | 60 mm | 60 mm |
 | Nozzle length below the heater | 4.8 mm (Bambu: 4.76) | 4.8 mm |
@@ -28,7 +28,8 @@ the stock head only test 1 and the extras E1–E5 work: the head check keeps the
 | Max print height (Advanced) | 250 mm | 250 mm |
 
 With the fan and sock removed the check allows slopes of about 44° to the sides and front, 37° to the back
-and 31° on the diagonals; with the stock head about 9.5° all round (gentle curved tops only).
+and 31° on the diagonals; with the stock head about 9° to the sides and front, 7° to the back and 5.5° on the
+diagonals (gentle curved tops only).
 
 ### Measuring them
 

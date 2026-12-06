@@ -54,8 +54,8 @@ comparison with both found no copied code.
 | Mode | For | Notes |
 |---|---|---|
 | **Off** (default) | nothing | |
-| **Curved tops** | gently sloped or domed tops, up to about 35° | Orca's flat top layers are cut back under the curved shells, and the shells take the place of the top of Orca's top skin there (top shell layers less the shells stay solid, at least one; sparse infill below). On slopes the shells are a full layer apart across the surface |
-| **Tilted layers** | overhangs, arms, leaning branches; **just cut planes** | with cut planes from the *Cut planes* tool or `np:cut` modifiers; without, leaning branches get automatic cuts, else the whole part tilts |
+| **Curved tops** | gently sloped or domed tops, as steep as your head clears (Bambu A1: about 9° stock, 31–44° with the part fan removed) | Orca's flat top layers are cut back under the curved shells, and the shells take the place of the top of Orca's top skin there (top shell layers less the shells stay solid, at least one; sparse infill below). On slopes the shells are a full layer apart across the surface |
+| **Tilted layers** | overhangs, arms, leaning branches; **just cut planes**; needs a head that clears the tilt (A1: part fan removed) | with cut planes from the *Cut planes* tool or `np:cut` modifiers; without, leaning branches get automatic cuts, else the whole part tilts |
 | **Conical** | mushrooms, flared rims (outward), domes over a cavity (inward) | |
 | **Conformal** | wavy or domed tops on a taller part | layers morph into the top; steeper than *Steepest layer slope* it ends in steps, and the plugin says so. *Finish with curved top shells* (e.g. 3) makes the top layers curved shells over the real top instead, so it is one continuous surface. The layers under them still end in steps (a top steeper than the layers can't be reached otherwise), but inside the part, under the shells, as infill |
 | **Flat + extras** | waves, curved bottoms, catenary bridges on a flat print | **curved bottoms need supports** (Orca's *Enable support*): they print on the support under a curved underside; waves need none, catenary bridges are for bridges over air. The extras also work with *Curved tops* |
@@ -75,6 +75,15 @@ anything else. Read its angle from the bed.
 | Gantry height | From the tip to the gantry above it. `0` = not measured. |
 | Nozzle length | How far the nozzle sticks out below the heater block. |
 | Head check | **Warn** (slice as set and say where the head may touch), **Avoid** (curved tops and bottoms stay flat there) or **Off**. |
+
+**Bambu Lab A1**, measured (use your own numbers if they are smaller). The two heads are very different:
+
+| A1 head | Right (+X) | Left (−X) | Back (+Y) | Front (−Y) | What the head check then allows |
+|---|---|---|---|---|---|
+| **Stock** (part fan, ducts and silicone sock fitted) | 10° | 10° | 10° | 10° | about 9.5° all round: gentle curved tops and the extras only; no tilted, conical or conformal layers |
+| **Part fan, ducts and silicone sock removed** | 45° | 45° | 38° | 45° | about 44° to the sides and front, 37° to the back, 31° on the diagonals |
+
+Both: envelope radius 60 mm, nozzle length 4.8 mm, gantry height 25 mm. See the [A1 guide](A1-GUIDE.txt).
 
 The head is a four-sided pyramid from the tip, clipped at the envelope radius. Its only safety allowance is
 1° on each angle; the panel shows what the check uses (about 1.5° under each angle, less on the diagonals).

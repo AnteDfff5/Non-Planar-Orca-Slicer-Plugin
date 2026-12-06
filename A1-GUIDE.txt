@@ -22,14 +22,17 @@ Full reference: README.md. Test parts: test-kit/.
 Printer "Bambu Lab A1 0.4 nozzle", process "0.20mm Standard @BBL A1".
 
 Print head tab (One angle per side). Angles are from the nozzle tip to the lowest part that sticks out on
-that side: atan(up / out). Measured on an A1:
+that side: atan(up / out). WHICH HEAD DO YOU HAVE? The two rows are very different: use the one for yours.
+Measured on an A1:
 
   Head                                   Right(+X) Left(-X) Back(+Y) Front(-Y)  Head check then allows
   -------------------------------------  --------- -------- -------- ---------  ------------------------------
-  Standard (part fan, ducts and           10        10       10       10        9.5 deg all round: gentle
-  silicone sock fitted; 10 or less)                                             curved tops only, no tilting
-  Part fan, ducts and sock removed        45        45       38       45        43.8 sides/front, 36.8 back,
-                                                                                30.7 on the worst diagonal
+  STOCK A1: part fan, ducts and          10        10       10       10        9.5 deg all round: gentle
+  silicone sock fitted (10 or less)                                             curved tops and the extras
+                                                                                only; no tilted, conical or
+                                                                                conformal layers
+  MODIFIED A1: part fan, ducts and       45        45       38       45        43.8 sides/front, 36.8 back,
+  silicone sock removed                                                         30.7 on the worst diagonal
 
   Use your own measurement if it is smaller. Both: Envelope radius 60 mm, Nozzle length 4.8 mm (Bambu:
   4.76), Gantry height 25 mm. Head check: Warn (slice as set and report) or Avoid (curved tops/bottoms stay
@@ -48,8 +51,8 @@ a curved ramp = that angle is too high.
 
 3. WORKFLOW
 -----------
-Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: with the fan and sock off
-~31 deg in the worst direction, up to ~44 to the sides), Tilted layers (overhangs and leaning parts via cut planes), Conical (mushrooms, flared rims; or
+Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: stock A1 ~9.5 deg; with the
+fan and sock off ~31 deg in the worst direction, up to ~44 to the sides), Tilted layers (overhangs and leaning parts via cut planes), Conical (mushrooms, flared rims; or
 inward over a cavity), Conformal (wavy/domed tops on a taller part; steeper than "Steepest layer slope" ends
 in steps; "Finish with curved top shells" 3 makes the top curved shells over the real top instead), Flat +
 extras (waves, curved bottoms, catenary bridges; curved bottoms need supports: Enable support on).
@@ -90,7 +93,8 @@ and change count are those of the flat plan.
   the head), the change purges everything into the chute instead (Orca's chute + tower amounts, +20 %).
 
 
-5. TEST MODELS (test-kit/, import without rotating)
+5. TEST MODELS: all assume the MODIFIED head (fan and sock removed). With the STOCK head only test 1 and
+the extras work; the head check keeps the rest flat or warns. (test-kit/, import without rotating)
 ---------------------------------------------------------
   #  File                       Settings                                              Shows
   -- -------------------------  ----------------------------------------------------  -------------------------

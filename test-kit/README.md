@@ -9,9 +9,13 @@ was reported.
 
 ## Your clearance numbers
 
-Measured on an A1. Measure yours as below and use your own numbers if they're smaller.
+Measured on an A1, with two different heads: use the column for yours. Measure yours as below and use your
+own numbers if they're smaller.
 
-| Setting (Print head) | Part fan, ducts and silicone sock removed | Stock head |
+**The tests below assume the modified head** (part fan, ducts and silicone sock removed, the 45° numbers). With
+the stock head only test 1 and the extras E1–E5 work: the head check keeps the rest flat or warns.
+
+| Setting (Print head) | **Modified A1**: part fan, ducts and silicone sock removed | **Stock A1**: fan, ducts and sock fitted |
 |---|---|---|
 | +X side (right) | 45° | 10° or less |
 | −X side (left) | 45° | 10° or less |
@@ -75,10 +79,10 @@ an angle is too large: lower that side's angle.
    times after an update.
 2. Printer *Bambu Lab A1 0.4 nozzle*, process *0.20mm Standard @BBL A1*, slicing pipeline plugin *Non-planar*.
 3. Press **Space**, run **Non-planar settings** (it docks beside the plate), and open **Print head**.
-   - Either **My measurements** with the numbers above, or **Choose a model** → *Bambu Lab A1 (part-cooling fan and ducts removed)*.
-   - **Check for head collisions**: on.
-   - **Max tilt angle**: `25`. Above about 30° the A1 nozzle's cone gets close to the material; 25° leaves a margin.
-   - **Max print height**: `250`.
+   - Open *One angle per side* and enter the four angles from the column for **your** head (modified or stock).
+   - *Envelope radius* `60`, *Nozzle length* `4.8`, *Gantry height* `25`, *Head check* **Warn**.
+   - **Advanced** tab: *Warn above tilt* `25` (above about 30° the A1 nozzle's flat tip gets close to the
+     material; 25° leaves a margin), *Max print height* `250`.
    - Save.
 4. With no part-cooling fan, PLA overhangs and small layers need time to cool.
    In the filament settings (Cooling), turn on *slow printing down for better

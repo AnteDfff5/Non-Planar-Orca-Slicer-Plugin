@@ -169,7 +169,7 @@ svg text { font-family: var(--orca-font, system-ui, sans-serif); }
       <h2 class="extras-h">Extras</h2>
     <section class="box"><div class="card-h"><h2>Curved bottoms</h2><span class="avail">also with Curved tops</span></div>
       <div class="xfig"><div><svg id="pvBottoms" class="preview" viewBox="0 0 300 150" role="img" aria-label="Curved bottoms"></svg>
-        <p class="cap">The first shells over a gently curved underside on support (a vault, a lid) follow it instead of flat steps.</p></div>
+        <p class="cap">The first shells over a gently curved underside on support (a vault, a lid) follow it instead of flat steps. Needs supports: Enable support in Orca.</p></div>
         <div id="bottomFields"></div></div></section>
     <section class="box"><div class="card-h"><h2>Waves</h2><span class="avail">top shells and infill also with Curved tops</span></div>
       <div class="xfig"><div><svg id="pvWaves" class="preview" viewBox="0 0 300 150" role="img" aria-label="Waves"></svg>
@@ -268,7 +268,7 @@ svg text { font-family: var(--orca-font, system-ui, sans-serif); }
     tilted: "Tilted layers come out thicker than your layer height (stock Orca only makes layers up to the part's real height): the plugin tells you which layer height to set.",
     conical: "Conical layers come out thicker towards the edge; the plugin tells you which layer height to set.",
     conformal: "Steeper than the steepest layer slope the layers can't follow the top and it ends in steps (the plugin says so); Finish with curved top shells lays shells over the real top there.",
-    planar: "Turn on the extras you want below. Those on curved bottoms, top-shell and infill waves and bridges also work with Curved tops."};
+    planar: "Turn on the extras you want below. Curved bottoms need supports: turn on Enable support in Orca (Support tab); they print on the support under a curved underside. Waves need no support, and catenary bridges are for bridges over air. Curved bottoms, top-shell and infill waves and bridges also work with Curved tops."};
   // [key, label, kind, help, min, max, step, options]
   var F = {
     curved_tops: [["curved_tops.shells", "Curved shells", "int", "How many shells follow the top. They are the top of Orca's top skin there: with fewer shells than Top shell layers the rest stays solid under them.", 1, 8, 1],
@@ -302,7 +302,7 @@ svg text { font-family: var(--orca-font, system-ui, sans-serif); }
       ["supports.interleave", "Flat supports between the layers", "bool", "Cut planes: normal and tree supports as Orca plans them without the planes, printed flat; each piece goes in just before the tilted layers reach it."],
       ["supports.reslice", "Re-slice tree supports", "bool", "When the one above is off: trees printed in the tilted layers above a plane."],
       ["supports.columns", "Columns under floating support", "bool", ""], ["supports.flat", "Flat supports", "bool", "Taller than a tilted part beside them while it prints: check the head clears them."]],
-    bottoms: [["curved_bottoms.shells", "Curved bottom shells", "sel", "Automatic: wherever support holds a curved underside.", 0, 0, 0, [["0", "Off"], ["-1", "Automatic"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]]],
+    bottoms: [["curved_bottoms.shells", "Curved bottom shells", "sel", "Automatic: wherever support holds a curved underside. Needs Enable support on in Orca.", 0, 0, 0, [["0", "Off"], ["-1", "Automatic"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]]],
       ["curved_bottoms.max_angle", "Steepest underside (°)", "num", "Steeper undersides keep Orca's bottom layers.", 1, 30, 1],
       ["curved_bottoms.min_area", "Smallest area (mm²)", "num", "", 0, 100000, 1]],
     waves: [["waves.mode", "Where", "sel", "", 0, 0, 0, [["off", "Off"], ["top", "Top shells"], ["infill", "Sparse infill"], ["whole", "Whole object"]]],
@@ -312,7 +312,7 @@ svg text { font-family: var(--orca-font, system-ui, sans-serif); }
       ["waves.direction", "Direction (°)", "num", "The way the waves travel, seen from above (0 = +X).", -360, 360, 5],
       ["waves.start_height", "Flat base (mm)", "num", "Whole object: layers below this stay flat.", 0, 2000, 0.5],
       ["waves.max_thickness_ratio", "Thickest layer (× height)", "num", "Whole object.", 1.1, 3, 0.1]],
-    bridges: [["bridges.enabled", "Catenary bridges", "bool", ""],
+    bridges: [["bridges.enabled", "Catenary bridges", "bool", "For bridges over air, with nothing under them."],
       ["bridges.sag_ratio", "Sag (× span)", "num", "The dip in the middle as a share of the span: 0.0125 is 1 mm over 80 mm.", 0, 0.05, 0.0025],
       ["bridges.min_span", "Shortest bridge (mm)", "num", "", 1, 1000, 1],
       ["bridges.max_sag_layers", "Deepest dip (layers)", "num", "", 0.1, 5, 0.1]],

@@ -58,7 +58,7 @@ comparison with both found no copied code.
 | **Tilted layers** | overhangs, arms, leaning branches; **just cut planes** | with cut planes from the *Cut planes* tool or `np:cut` modifiers; without, leaning branches get automatic cuts, else the whole part tilts |
 | **Conical** | mushrooms, flared rims (outward), domes over a cavity (inward) | |
 | **Conformal** | wavy or domed tops on a taller part | layers morph into the top; steeper than *Steepest layer slope* it ends in steps, and the plugin says so. *Finish with curved top shells* (e.g. 3) makes the top layers curved shells over the real top instead, so it is one continuous surface. The layers under them still end in steps (a top steeper than the layers can't be reached otherwise), but inside the part, under the shells, as infill |
-| **Flat + extras** | waves, curved bottoms, catenary bridges on a flat print | the extras also work with *Curved tops* |
+| **Flat + extras** | waves, curved bottoms, catenary bridges on a flat print | **curved bottoms need supports** (Orca's *Enable support*): they print on the support under a curved underside; waves need none, catenary bridges are for bridges over air. The extras also work with *Curved tops* |
 
 3. **Slice plate**. Warnings show in Orca's notification area: read them, they say what to change.
 
@@ -208,7 +208,7 @@ Configuration Folder → log*, the newest `python_*.log`).
 
 ## Authors
 
-AnteDfff5 and Claude.
+**AnteDfff5**, with Claude as co-author.
 
 ## License
 

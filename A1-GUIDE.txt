@@ -52,7 +52,7 @@ Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: w
 ~31 deg in the worst direction, up to ~44 to the sides), Tilted layers (overhangs and leaning parts via cut planes), Conical (mushrooms, flared rims; or
 inward over a cavity), Conformal (wavy/domed tops on a taller part; steeper than "Steepest layer slope" ends
 in steps; "Finish with curved top shells" 3 makes the top curved shells over the real top instead), Flat +
-extras (waves, curved bottoms, catenary bridges).
+extras (waves, curved bottoms, catenary bridges; curved bottoms need supports: Enable support on).
 
 Curved shells (Curved tops, conformal top shells) are the top of Orca's top skin: under them only "top shell
 layers" less the shells stay solid (at least one, a bridge over the infill). On slopes the shells lie a full

@@ -47,7 +47,7 @@ Licensed under the GNU Affero General Public License v3.0 or later.
 __version__ = "0.1.0"
 __author__ = "AnteDfff5 (co-author: Claude)"
 #: which build this is (the single-file build stamps a short hash of its sources; "dev" when run from the repo)
-BUILD = "a5fb3f4"
+BUILD = "5aedf4d"
 #: the installed file's name without .py (set by the single-file build): Orca's key for the plugin
 PLUGIN_KEY = ""
 '''[1:]
@@ -565,7 +565,7 @@ class NonPlanarCapability(orca.slicing.SlicingPipelineCapabilityBase):
         msg = f"conformal: the top is finished with {int(p['top_shells'])} curved shell(s), up to {steep:.0f}\u00b0"
         try:
             head = head_for(eff) if eff["head_check"] != "off" else None
-            clear = head.min_max_slope_deg(gap=0.2, reach=30.0, samples=36) if head is not None else None
+            clear = head.min_max_slope_deg(gap=0.2, samples=36) if head is not None else None
         except Exception:
             clear = None
         if clear is not None and steep > clear + 1.0:
@@ -815,7 +815,7 @@ class NonPlanarCapability(orca.slicing.SlicingPipelineCapabilityBase):
         else:
             leans = [(fld.tilt_deg(), None)]
         for tilt, az in leans:
-            allowed = head.max_slope_deg(az, gap=lh, reach=30.0) if az is not None else head.min_max_slope_deg(gap=lh, reach=30.0)
+            allowed = head.max_slope_deg(az, gap=lh) if az is not None else head.min_max_slope_deg(gap=lh)
             if tilt > allowed + 0.5:
                 st.warnings.append(f"layers lean {tilt:.0f} deg; the head ({head.name}) clears about {allowed:.0f} deg that way")
                 return
@@ -2121,13 +2121,14 @@ HEAD_CHECKS = ("warn", "avoid", "off")
 
 DEFAULTS: dict = {
     "mode": "off",  # the user picks one (settings page); saving cut planes switches Off to tilted
-    # the print head, measured as Unlayered Slicer asks for it
+    # the print head, measured as Unlayered Slicer asks for it; by default a stock Bambu Lab A1 (part fan,
+    # ducts and silicone sock fitted): the safe start, users enter their own head on the Print head tab
     "clearance": {
-        "envelope_radius": 40.0,  # mm: nothing on the head is further than this from the tip (0: no check)
-        "angle_xpos": 45.0, "angle_xneg": 45.0,  # deg from the bed: the steepest line from the tip that
-        "angle_ypos": 45.0, "angle_yneg": 45.0,  # clears each side (90 = flush with the nozzle)
-        "gantry_height": 0.0,  # mm from the tip to the gantry above it (0: not measured)
-        "nozzle_height": 2.0,  # mm the nozzle sticks out below the heater; the pyramid starts there
+        "envelope_radius": 60.0,  # mm: nothing on the head is further than this from the tip (0: no check)
+        "angle_xpos": 10.0, "angle_xneg": 10.0,  # deg from the bed: the steepest line from the tip that
+        "angle_ypos": 8.0, "angle_yneg": 10.0,  # clears each side (90 = flush with the nozzle)
+        "gantry_height": 25.0,  # mm from the tip to the gantry above it (0: not measured)
+        "nozzle_height": 4.8,  # mm the nozzle sticks out below the heater; the pyramid starts there
     },
     "head_check": "warn",  # warn: slice as asked and say where the head may touch; avoid: keep those areas flat; off
     "max_tilt": 0.0,  # warn about layers leaning more than this (deg; 0: no warning)
@@ -8597,8 +8598,9 @@ class HeadEnvelope:
 
 
 # ------------------------------------------------------- measured clearance
-CLEARANCE_DEFAULTS = {"envelope_radius": 40.0, "angle_xpos": 45.0, "angle_xneg": 45.0,
-                      "angle_ypos": 45.0, "angle_yneg": 45.0, "gantry_height": 0.0, "nozzle_height": 2.0}
+#: a stock Bambu Lab A1 head (part fan, ducts and silicone sock fitted), as config.DEFAULTS
+CLEARANCE_DEFAULTS = {"envelope_radius": 60.0, "angle_xpos": 10.0, "angle_xneg": 10.0,
+                      "angle_ypos": 8.0, "angle_yneg": 10.0, "gantry_height": 25.0, "nozzle_height": 4.8}
 NOZZLE_HALF_ANGLE = 35.0  # deg from vertical: the usual brass nozzle cone
 #: the measured head is built this much steeper than the angles entered (its only
 #: safety allowance: no extra margins, the user measured the head). With the box
@@ -8668,8 +8670,9 @@ def head_from_clearance(clearance: dict | None) -> HeadEnvelope | None:
                         margin=0.0, lateral_margin=0.0, provenance="entered in the plugin settings")
 
 
-def clearance_summary(head: HeadEnvelope, gap: float = 0.2, reach: float = 30.0) -> dict:
-    """What a head allows, for the settings page: steepest slope per side and so on."""
+def clearance_summary(head: HeadEnvelope, gap: float = 0.2, reach: float = math.inf) -> dict:
+    """What a head allows, for the settings page: steepest slope per side and so on (over the whole head:
+    a flat head clears a slope near the nozzle that it doesn't further out)."""
     az = {"xpos": 0.0, "ypos": 90.0, "xneg": 180.0, "yneg": 270.0}
     out = {f"slope_{s}": round(head.max_slope_deg(a, gap=gap, reach=reach), 1) for s, a in az.items()}
     out["slope_min"] = round(head.min_max_slope_deg(gap=gap, reach=reach, samples=36), 1)
@@ -11179,7 +11182,7 @@ def _head_slopes(cfg) -> dict | None:
         return None
     if head is None:
         return None
-    return {k: round(head.max_slope_deg(a, gap=0.2, reach=30.0), 1)
+    return {k: round(head.max_slope_deg(a, gap=0.2), 1)
             for k, a in (("xpos", 0.0), ("ypos", 90.0), ("xneg", 180.0), ("yneg", 270.0))}
 
 

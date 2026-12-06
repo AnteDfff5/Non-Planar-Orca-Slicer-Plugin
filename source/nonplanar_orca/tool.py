@@ -385,7 +385,7 @@ def _head_slopes(cfg) -> dict | None:
         return None
     if head is None:
         return None
-    return {k: round(head.max_slope_deg(a, gap=0.2, reach=30.0), 1)
+    return {k: round(head.max_slope_deg(a, gap=0.2), 1)
             for k, a in (("xpos", 0.0), ("ypos", 90.0), ("xneg", 180.0), ("yneg", 270.0))}
 
 

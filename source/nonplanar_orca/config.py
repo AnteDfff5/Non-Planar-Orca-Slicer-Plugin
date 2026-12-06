@@ -33,13 +33,14 @@ HEAD_CHECKS = ("warn", "avoid", "off")
 
 DEFAULTS: dict = {
     "mode": "off",  # the user picks one (settings page); saving cut planes switches Off to tilted
-    # the print head, measured as Unlayered Slicer asks for it
+    # the print head, measured as Unlayered Slicer asks for it; by default a stock Bambu Lab A1 (part fan,
+    # ducts and silicone sock fitted): the safe start, users enter their own head on the Print head tab
     "clearance": {
-        "envelope_radius": 40.0,  # mm: nothing on the head is further than this from the tip (0: no check)
-        "angle_xpos": 45.0, "angle_xneg": 45.0,  # deg from the bed: the steepest line from the tip that
-        "angle_ypos": 45.0, "angle_yneg": 45.0,  # clears each side (90 = flush with the nozzle)
-        "gantry_height": 0.0,  # mm from the tip to the gantry above it (0: not measured)
-        "nozzle_height": 2.0,  # mm the nozzle sticks out below the heater; the pyramid starts there
+        "envelope_radius": 60.0,  # mm: nothing on the head is further than this from the tip (0: no check)
+        "angle_xpos": 10.0, "angle_xneg": 10.0,  # deg from the bed: the steepest line from the tip that
+        "angle_ypos": 8.0, "angle_yneg": 10.0,  # clears each side (90 = flush with the nozzle)
+        "gantry_height": 25.0,  # mm from the tip to the gantry above it (0: not measured)
+        "nozzle_height": 4.8,  # mm the nozzle sticks out below the heater; the pyramid starts there
     },
     "head_check": "warn",  # warn: slice as asked and say where the head may touch; avoid: keep those areas flat; off
     "max_tilt": 0.0,  # warn about layers leaning more than this (deg; 0: no warning)

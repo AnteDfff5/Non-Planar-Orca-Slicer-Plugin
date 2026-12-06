@@ -508,7 +508,7 @@ class NonPlanarCapability(orca.slicing.SlicingPipelineCapabilityBase):
         msg = f"conformal: the top is finished with {int(p['top_shells'])} curved shell(s), up to {steep:.0f}\u00b0"
         try:
             head = head_for(eff) if eff["head_check"] != "off" else None
-            clear = head.min_max_slope_deg(gap=0.2, reach=30.0, samples=36) if head is not None else None
+            clear = head.min_max_slope_deg(gap=0.2, samples=36) if head is not None else None
         except Exception:
             clear = None
         if clear is not None and steep > clear + 1.0:
@@ -758,7 +758,7 @@ class NonPlanarCapability(orca.slicing.SlicingPipelineCapabilityBase):
         else:
             leans = [(fld.tilt_deg(), None)]
         for tilt, az in leans:
-            allowed = head.max_slope_deg(az, gap=lh, reach=30.0) if az is not None else head.min_max_slope_deg(gap=lh, reach=30.0)
+            allowed = head.max_slope_deg(az, gap=lh) if az is not None else head.min_max_slope_deg(gap=lh)
             if tilt > allowed + 0.5:
                 st.warnings.append(f"layers lean {tilt:.0f} deg; the head ({head.name}) clears about {allowed:.0f} deg that way")
                 return

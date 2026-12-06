@@ -48,6 +48,8 @@ comparison with both found no copied code.
 
 1. **Measure your print head** (below) and enter it on the *Print head* tab, then press **Save**: the settings go
    into the process preset (and with the project); to keep them for new projects, save the preset in Orca.
+   Until you do, the plugin assumes a **stock Bambu Lab A1** head (10° right, left and front, 8° back), which
+   allows only gentle curved tops.
 2. Pick a mode on the *Layers* tab. The default is **Off** (the plugin changes nothing, and says so once when
    you slice); a mode's settings show once you pick it.
 

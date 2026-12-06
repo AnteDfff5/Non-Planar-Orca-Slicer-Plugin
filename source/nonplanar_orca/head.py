@@ -93,8 +93,9 @@ class HeadEnvelope:
 
 
 # ------------------------------------------------------- measured clearance
-CLEARANCE_DEFAULTS = {"envelope_radius": 40.0, "angle_xpos": 45.0, "angle_xneg": 45.0,
-                      "angle_ypos": 45.0, "angle_yneg": 45.0, "gantry_height": 0.0, "nozzle_height": 2.0}
+#: a stock Bambu Lab A1 head (part fan, ducts and silicone sock fitted), as config.DEFAULTS
+CLEARANCE_DEFAULTS = {"envelope_radius": 60.0, "angle_xpos": 10.0, "angle_xneg": 10.0,
+                      "angle_ypos": 8.0, "angle_yneg": 10.0, "gantry_height": 25.0, "nozzle_height": 4.8}
 NOZZLE_HALF_ANGLE = 35.0  # deg from vertical: the usual brass nozzle cone
 #: the measured head is built this much steeper than the angles entered (its only
 #: safety allowance: no extra margins, the user measured the head). With the box
@@ -164,8 +165,9 @@ def head_from_clearance(clearance: dict | None) -> HeadEnvelope | None:
                         margin=0.0, lateral_margin=0.0, provenance="entered in the plugin settings")
 
 
-def clearance_summary(head: HeadEnvelope, gap: float = 0.2, reach: float = 30.0) -> dict:
-    """What a head allows, for the settings page: steepest slope per side and so on."""
+def clearance_summary(head: HeadEnvelope, gap: float = 0.2, reach: float = math.inf) -> dict:
+    """What a head allows, for the settings page: steepest slope per side and so on (over the whole head:
+    a flat head clears a slope near the nozzle that it doesn't further out)."""
     az = {"xpos": 0.0, "ypos": 90.0, "xneg": 180.0, "yneg": 270.0}
     out = {f"slope_{s}": round(head.max_slope_deg(a, gap=gap, reach=reach), 1) for s, a in az.items()}
     out["slope_min"] = round(head.min_max_slope_deg(gap=gap, reach=reach, samples=36), 1)

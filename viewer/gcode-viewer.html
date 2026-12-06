@@ -1,0 +1,363 @@
+<title>Non-planar G-code Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen tool. Header strip, then the 3D viewport beside an inspector column; stacks on phones. */
+:root {
+  --bg: #eef1f4;          /* steel build-plate grey, faint blue */
+  --surface: #ffffff;
+  --line: #d3d9e0;
+  --fg: #17202a;
+  --muted: #5d6b79;
+  --accent: #d9790f;      /* non-planar moves: filament amber */
+  --planar: #3b8796;      /* planar extrusion */
+  --travel: #a7b2bd;
+  --ok: #2e8b57;
+  --viewport: #e3e8ed;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --surface: #161d25; --line: #263240; --fg: #e5ebf1; --muted: #93a1af;
+    --accent: #f0a33a; --planar: #5cb2c3; --travel: #4a5866; --ok: #5cc28a; --viewport: #0b1015; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --surface: #161d25; --line: #263240; --fg: #e5ebf1; --muted: #93a1af;
+  --accent: #f0a33a; --planar: #5cb2c3; --travel: #4a5866; --ok: #5cc28a; --viewport: #0b1015; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px;
+  display: flex; flex-direction: column;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px; gap: 12px; box-sizing: border-box;
+}
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+h1 { font-size: 17px; font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+.file { font-family: var(--font-data); font-size: 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+button, select, .btn {
+  font: inherit; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+button:hover, .btn:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn input { display: none; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; }
+#view { position: relative; background: var(--viewport); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 320px; }
+#view canvas { display: block; width: 100%; height: 100%; }
+#drop { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 2px dashed var(--accent); border-radius: 8px; font-weight: 600; pointer-events: none; }
+#drop[hidden] { display: none; }
+#hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+section h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.verdict { font-weight: 600; }
+.verdict.np { color: var(--accent); }
+.verdict.flat { color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label { display: flex; gap: 6px; align-items: center; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.legend { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.grad { height: 8px; border-radius: 4px; }
+.scale { display: flex; justify-content: space-between; font-family: var(--font-data); font-size: 11px; color: var(--muted); }
+#layerinfo { font-family: var(--font-data); font-size: 12px; color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.note code { font-family: var(--font-data); }
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 58vh auto; }
+  aside { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header>
+  <h1>Non-planar G-code Viewer</h1>
+  <span class="file" id="fname">sample</span>
+  <div class="actions">
+    <label for="sample" class="note">Sample</label>
+    <select id="sample"></select>
+    <label class="btn" for="file">Open G-code&hellip;<input type="file" id="file" accept=".gcode,.gco,.g,.txt"></label>
+  </div>
+</header>
+
+<main>
+  <div id="view">
+    <div id="drop" hidden>Drop a .gcode file</div>
+    <div id="hint">Drag to orbit &middot; right-drag to pan &middot; scroll to zoom &middot; drop a file anywhere</div>
+  </div>
+  <aside>
+    <section aria-live="polite">
+      <h2>Verdict</h2>
+      <div class="verdict" id="verdict">&nbsp;</div>
+      <dl id="stats"></dl>
+    </section>
+    <section>
+      <h2>Colour</h2>
+      <div class="row">
+        <select id="mode" aria-label="Colour by">
+          <option value="np">Non-planar moves</option>
+          <option value="z">Height</option>
+          <option value="feature">Feature type</option>
+        </select>
+      </div>
+      <div class="legend" id="legend"></div>
+      <label><input type="checkbox" id="travel"> Show travel moves</label>
+    </section>
+    <section>
+      <h2>Layers</h2>
+      <input type="range" id="layer" min="0" max="0" value="0" aria-label="Show up to layer">
+      <div id="layerinfo"></div>
+      <div class="row"><button id="firstnp">Jump to first non-planar layer</button></div>
+    </section>
+    <section>
+      <h2>About</h2>
+      <p class="note">On most printers, OrcaSlicer previews G-code <em>before</em> post-processing, so it can't show what the non-planar plugin did (Bambu printer profiles are the exception). Drop the exported file here to check it. Moves more than 0.02&nbsp;mm off their layer height are highlighted. The file never leaves your browser.</p>
+    </section>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako_inflate.min.js"></script>
+<script>
+const SAMPLES = /*__SAMPLES__*/{};
+const SAMPLE_LABELS = {"curved-tops-dome": "Curved tops (dome)", "conformal-dome": "Conformal layers (low dome)", "slanted-block": "Slanted layers (block)", "auto-cut-arm": "Automatic cut (leaning arm)", "catenary-bridge": "Catenary bridge (table)"};
+
+// ---------------------------------------------------------------- parsing
+function parseGcode(text) {
+  const lines = text.split(/\r?\n/);
+  let x = 0, y = 0, z = 0, e = 0, abs = true, absE = true;
+  let layer = -1, tagZ = null, feature = "";
+  const pos = [], seg = []; // seg: [kind(0 travel/1 extrude), layer, featureIdx, dev]
+  const features = [], featIdx = {};
+  const layerZ = [], layerStart = [];
+  let filament = 0;
+  const offs = new Map();
+  function fid(f) { if (!(f in featIdx)) { featIdx[f] = features.length; features.push(f); } return featIdx[f]; }
+  function addSeg(x0, y0, z0, x1, y1, z1, kind) {
+    pos.push(x0, y0, z0, x1, y1, z1);
+    seg.push(kind, Math.max(layer, 0), fid(feature || "Other"), tagZ);
+  }
+  for (let i = 0; i < lines.length; i++) {
+    let s = lines[i].trim();
+    if (!s) continue;
+    if (s[0] === ";") {
+      const body = s.slice(1).trim(), up = body.toUpperCase();
+      if (up === "LAYER_CHANGE" || up === "CHANGE_LAYER") { layer++; layerStart.push(seg.length / 4); layerZ.push(null); }
+      else if (up.startsWith("Z:") || up.startsWith("Z_HEIGHT:")) { tagZ = parseFloat(body.split(":")[1]); if (layer >= 0) layerZ[layer] = tagZ; }
+      else if (up.startsWith("TYPE:") || up.startsWith("FEATURE:")) feature = body.split(":").slice(1).join(":").trim();
+      continue;
+    }
+    const code = s.split(";")[0].trim().toUpperCase();
+    const head = code.split(/\s+/)[0];
+    const w = {};
+    code.replace(/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:E[-+]?\d+)?)/g, (m, k, v) => { w[k] = parseFloat(v); return m; });
+    if (head === "G90") { abs = true; absE = true; continue; }
+    if (head === "G91") { abs = false; continue; }
+    if (head === "M82") { absE = true; continue; }
+    if (head === "M83") { absE = false; continue; }
+    if (head === "G92") { if ("E" in w) e = w.E; continue; }
+    if (head !== "G0" && head !== "G1" && head !== "G2" && head !== "G3") continue;
+    const nx = "X" in w ? (abs ? w.X : x + w.X) : x;
+    const ny = "Y" in w ? (abs ? w.Y : y + w.Y) : y;
+    const nz = "Z" in w ? (abs ? w.Z : z + w.Z) : z;
+    let de = 0;
+    if ("E" in w) { de = absE ? w.E - e : w.E; e = absE ? w.E : e + w.E; }
+    const moved = nx !== x || ny !== y;
+    if (moved || nz !== z) {
+      const kind = (de > 0 && moved) ? 1 : 0;
+      if (kind) { filament += de; if (tagZ !== null) { const k = Math.round((nz - tagZ) * 100) / 100; offs.set(k, (offs.get(k) || 0) + 1); } }
+      if ((head === "G2" || head === "G3") && ("I" in w || "J" in w)) {
+        const cx = x + (w.I || 0), cy = y + (w.J || 0), r = Math.hypot(x - cx, y - cy);
+        let a0 = Math.atan2(y - cy, x - cx), a1 = Math.atan2(ny - cy, nx - cx);
+        if (head === "G2") { while (a1 >= a0) a1 -= 2 * Math.PI; } else { while (a1 <= a0) a1 += 2 * Math.PI; }
+        const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / 0.5));
+        let px = x, py = y, pz = z;
+        for (let k = 1; k <= n; k++) {
+          const a = a0 + (a1 - a0) * k / n, t = k / n;
+          const qx = k === n ? nx : cx + r * Math.cos(a), qy = k === n ? ny : cy + r * Math.sin(a), qz = z + (nz - z) * t;
+          addSeg(px, py, pz, qx, qy, qz, kind); px = qx; py = qy; pz = qz;
+        }
+      } else addSeg(x, y, z, nx, ny, nz, kind);
+    }
+    x = nx; y = ny; z = nz;
+  }
+  // printer z_offset: the most common (Z - layer tag) over extrusions
+  let zoff = 0, best = -1;
+  offs.forEach((c, k) => { if (c > best) { best = c; zoff = k; } });
+  const n = seg.length / 4;
+  const dev = new Float32Array(n);
+  let npCount = 0, extCount = 0, maxDev = 0, firstNpLayer = -1;
+  let zmin = Infinity, zmax = -Infinity, xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (seg[4 * i] !== 1) continue;
+    extCount++;
+    const t = seg[4 * i + 3];
+    const z0 = pos[6 * i + 2], z1 = pos[6 * i + 5];
+    const d = t === null ? 0 : Math.max(Math.abs(z0 - t - zoff), Math.abs(z1 - t - zoff));
+    dev[i] = d;
+    if (d > 0.02) { npCount++; if (firstNpLayer < 0) firstNpLayer = seg[4 * i + 1]; }
+    if (d > maxDev) maxDev = d;
+    for (const k of [0, 3]) {
+      const px = pos[6 * i + k], py = pos[6 * i + k + 1], pz = pos[6 * i + k + 2];
+      if (px < xmin) xmin = px; if (px > xmax) xmax = px; if (py < ymin) ymin = py; if (py > ymax) ymax = py;
+      if (pz < zmin) zmin = pz; if (pz > zmax) zmax = pz;
+    }
+  }
+  return { pos: new Float32Array(pos), seg, dev, features, layerZ, layerStart, layers: Math.max(layer + 1, 1),
+           npCount, extCount, maxDev, firstNpLayer, filament, zoff,
+           bounds: { xmin, xmax, ymin, ymax, zmin, zmax } };
+}
+
+// ---------------------------------------------------------------- rendering
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 5000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+let extLines = null, travLines = null, grid = null, data = null;
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function col(name) { return new THREE.Color(css(name)); }
+const FEATURE_COLORS = ["#d9534f", "#3b8796", "#e0a43a", "#6c63c7", "#4e9a4f", "#c0569a", "#2f6db5", "#8a6d3b", "#5f7c8a", "#b5651d"];
+function heat(t) { // blue -> teal -> amber
+  const a = new THREE.Color("#2f6db5"), b = new THREE.Color("#3fb0a5"), c = new THREE.Color("#f0a33a");
+  return t < 0.5 ? a.clone().lerp(b, t * 2) : b.clone().lerp(c, (t - 0.5) * 2);
+}
+
+function build() {
+  for (const o of [extLines, travLines, grid]) if (o) { scene.remove(o); o.geometry && o.geometry.dispose(); }
+  const d = data, n = d.seg.length / 4, mode = document.getElementById("mode").value;
+  const ep = [], ec = [], tp = [], eLayerEnd = new Int32Array(d.layers + 1), tLayerEnd = new Int32Array(d.layers + 1);
+  const planar = col("--planar"), accent = col("--accent"), travel = col("--travel");
+  const b = d.bounds, zr = Math.max(b.zmax - b.zmin, 1e-6);
+  let curLayer = 0;
+  for (let i = 0; i < n; i++) {
+    const L = d.seg[4 * i + 1];
+    while (curLayer < L) { curLayer++; eLayerEnd[curLayer] = ep.length / 3; tLayerEnd[curLayer] = tp.length / 3; }
+    const p = d.pos.subarray(6 * i, 6 * i + 6);
+    const pts = [p[0], p[2], -p[1], p[3], p[5], -p[4]];
+    if (d.seg[4 * i] === 1) {
+      ep.push(...pts);
+      let c;
+      if (mode === "np") { const dv = d.dev[i]; c = dv > 0.02 ? accent.clone().lerp(new THREE.Color("#ffffff"), Math.max(0, 0.35 - dv)) : planar.clone().multiplyScalar(0.85); }
+      else if (mode === "z") c = heat(((p[2] + p[5]) / 2 - b.zmin) / zr);
+      else c = new THREE.Color(FEATURE_COLORS[d.seg[4 * i + 2] % FEATURE_COLORS.length]);
+      ec.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    } else tp.push(...pts);
+  }
+  for (let L = curLayer + 1; L <= d.layers; L++) { eLayerEnd[L] = ep.length / 3; tLayerEnd[L] = tp.length / 3; }
+  eLayerEnd[d.layers] = ep.length / 3; tLayerEnd[d.layers] = tp.length / 3;
+  const g1 = new THREE.BufferGeometry();
+  g1.setAttribute("position", new THREE.Float32BufferAttribute(ep, 3));
+  g1.setAttribute("color", new THREE.Float32BufferAttribute(ec, 3));
+  extLines = new THREE.LineSegments(g1, new THREE.LineBasicMaterial({ vertexColors: true }));
+  const g2 = new THREE.BufferGeometry();
+  g2.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3));
+  travLines = new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color: travel, transparent: true, opacity: 0.45 }));
+  travLines.visible = document.getElementById("travel").checked;
+  extLines.userData.ends = eLayerEnd; travLines.userData.ends = tLayerEnd;
+  scene.add(extLines, travLines);
+  const size = Math.max(b.xmax - b.xmin, b.ymax - b.ymin, 10) * 1.6;
+  grid = new THREE.GridHelper(size, Math.round(size / 5), col("--line"), col("--line"));
+  grid.position.set((b.xmin + b.xmax) / 2, b.zmin - 0.01, -(b.ymin + b.ymax) / 2);
+  scene.add(grid);
+  applyLayer();
+  legend();
+}
+
+function frame() {
+  const b = data.bounds;
+  const cx = (b.xmin + b.xmax) / 2, cy = (b.zmin + b.zmax) / 2, cz = -(b.ymin + b.ymax) / 2;
+  const r = Math.max(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin, 10);
+  controls.target.set(cx, cy, cz);
+  camera.position.set(cx + r * 1.1, cy + r * 0.9, cz + r * 1.4);
+  camera.near = r / 200; camera.far = r * 40; camera.updateProjectionMatrix();
+}
+
+function applyLayer() {
+  const L = +document.getElementById("layer").value;
+  for (const o of [extLines, travLines]) { const ends = o.userData.ends; o.geometry.setDrawRange(0, ends[Math.min(L + 1, ends.length - 1)]); }
+  const z = data.layerZ[L];
+  document.getElementById("layerinfo").textContent = `Layer ${L + 1} / ${data.layers}` + (z != null ? `  ·  Z ${z.toFixed(2)} mm` : "");
+}
+
+function legend() {
+  const mode = document.getElementById("mode").value, el = document.getElementById("legend");
+  if (mode === "np") el.innerHTML = `<span><i class="sw" style="background:var(--accent)"></i>Non-planar (off its layer by &gt; 0.02 mm)</span><span><i class="sw" style="background:var(--planar)"></i>Planar</span>`;
+  else if (mode === "z") el.innerHTML = `<div class="grad" style="background:linear-gradient(90deg,#2f6db5,#3fb0a5,#f0a33a)"></div><div class="scale"><span>${data.bounds.zmin.toFixed(1)} mm</span><span>${data.bounds.zmax.toFixed(1)} mm</span></div>`;
+  else el.innerHTML = data.features.map((f, i) => `<span><i class="sw" style="background:${FEATURE_COLORS[i % FEATURE_COLORS.length]}"></i>${f.replace(/[<&]/g, "")}</span>`).join("");
+}
+
+function stats() {
+  const d = data, pct = d.extCount ? (100 * d.npCount / d.extCount) : 0;
+  const v = document.getElementById("verdict");
+  if (d.npCount) { v.textContent = `Non-planar: ${d.npCount.toLocaleString()} moves leave their layer`; v.className = "verdict np"; }
+  else { v.textContent = "Planar: every move stays on its layer"; v.className = "verdict flat"; }
+  const rows = [["Layers", d.layers.toLocaleString()], ["Extrusion moves", d.extCount.toLocaleString()],
+    ["Non-planar", `${pct.toFixed(1)} %`], ["Max off-layer", `${d.maxDev.toFixed(2)} mm`],
+    ["Z range", `${d.bounds.zmin.toFixed(2)}–${d.bounds.zmax.toFixed(2)} mm`], ["Filament", `${(d.filament / 1000).toFixed(2)} m`]];
+  if (Math.abs(d.zoff) > 0.001) rows.push(["Z offset", `${d.zoff.toFixed(2)} mm`]);
+  document.getElementById("stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  document.getElementById("firstnp").disabled = d.firstNpLayer < 0;
+}
+
+function load(text, name) {
+  data = parseGcode(text);
+  document.getElementById("fname").textContent = name;
+  const s = document.getElementById("layer");
+  s.max = String(data.layers - 1); s.value = String(data.layers - 1);
+  stats(); build(); frame();
+}
+
+async function loadSample(key) {
+  const bin = Uint8Array.from(atob(SAMPLES[key]), c => c.charCodeAt(0));
+  let text;
+  if (window.DecompressionStream) text = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  else text = pako.inflate(bin, { to: "string" });
+  load(text, (SAMPLE_LABELS[key] || key) + " · sample from the plugin");
+}
+
+function resize() {
+  const r = view.getBoundingClientRect();
+  renderer.setSize(Math.max(r.width, 10), Math.max(r.height, 10), false);
+  camera.aspect = Math.max(r.width, 10) / Math.max(r.height, 10); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+// ---------------------------------------------------------------- inputs
+const sel = document.getElementById("sample");
+Object.keys(SAMPLES).forEach(k => sel.appendChild(new Option(SAMPLE_LABELS[k] || k, k)));
+sel.addEventListener("change", () => loadSample(sel.value));
+document.getElementById("mode").addEventListener("change", () => { build(); });
+document.getElementById("travel").addEventListener("change", e => { if (travLines) travLines.visible = e.target.checked; });
+document.getElementById("layer").addEventListener("input", applyLayer);
+document.getElementById("firstnp").addEventListener("click", () => {
+  if (data.firstNpLayer >= 0) { document.getElementById("layer").value = String(data.firstNpLayer); applyLayer(); }
+});
+function readFile(f) { if (!f) return; const r = new FileReader(); r.onload = () => load(String(r.result), f.name); r.readAsText(f); }
+document.getElementById("file").addEventListener("change", e => readFile(e.target.files[0]));
+const drop = document.getElementById("drop");
+window.addEventListener("dragover", e => { e.preventDefault(); drop.hidden = false; });
+window.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.hidden = true; });
+window.addEventListener("drop", e => { e.preventDefault(); drop.hidden = true; readFile(e.dataTransfer.files[0]); });
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+const rethemed = () => { if (data) build(); };
+mq.addEventListener && mq.addEventListener("change", rethemed);
+new MutationObserver(rethemed).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+resize();
+if (Object.keys(SAMPLES).length) loadSample(Object.keys(SAMPLES)[0]);
+</script>

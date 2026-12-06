@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut planes</title>
+<style>
+:root {
+  --bg: var(--orca-bg, #ffffff); --fg: var(--orca-fg, #1f2a2c); --muted: var(--orca-muted, #6a7376);
+  --border: var(--orca-border, #d0d6d7); --accent: var(--orca-accent, #009688); --accent-fg: var(--orca-accent-fg, #fff);
+  --font: var(--orca-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --card: rgba(127,127,127,.06); --line: rgba(127,127,127,.24); --line2: rgba(127,127,127,.13);
+  --warn: #a35f00; --warn-bg: rgba(255,170,0,.14); --err: #c62828; --err-bg: rgba(229,57,53,.10);
+  --view-top: #f4f7f8; --view-bot: #e3e9eb; color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-orca-theme="light"]) { --bg: var(--orca-bg, #25292b); --fg: var(--orca-fg, #e3e7e8); --muted: var(--orca-muted, #a2aaad);
+    --border: var(--orca-border, #444c4f); --warn: #ffb74d; --err: #ff8a80; --view-top: #30363a; --view-bot: #1f2326; }
+}
+:root[data-orca-theme="dark"] { --warn: #ffb74d; --err: #ff8a80; --view-top: #30363a; --view-bot: #1f2326; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 13px/1.4 var(--font); }
+.app { padding: 10px 12px 64px; max-width: 760px; margin: 0 auto; }
+header { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.ttl { font-weight: 650; font-size: 15px; white-space: nowrap; }
+header select { flex: 1; min-width: 0; }
+select, input[type="number"] { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; min-width: 0; }
+input[type="number"] { width: 64px; }
+input[type="range"] { flex: 1; min-width: 60px; accent-color: var(--accent); margin: 0; }
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.view { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--view-top), var(--view-bot)); height: 300px; }
+#cv { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#cv.drag { cursor: grabbing; }
+.vbtns { position: absolute; top: 8px; right: 8px; display: flex; border-radius: 7px; overflow: hidden; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 85%, transparent); background: var(--bg); }
+.vbtns button { font: inherit; font-size: 11.5px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--fg); padding: 3px 8px; cursor: pointer; }
+.vbtns button:last-child { border-right: 0; }
+.vbtns button.on { background: var(--accent); color: var(--accent-fg); }
+.hint { position: absolute; left: 10px; right: 10px; bottom: 7px; font-size: 11px; color: var(--muted); pointer-events: none; }
+.gbar { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; }
+.gbtn { font: inherit; font-size: 11.5px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 7px; padding: 3px 9px; cursor: pointer; }
+.gbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#cv.pick { cursor: crosshair; }
+#cv.handle { cursor: pointer; }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.nrm { gap: 4px; font-size: 11.5px; color: var(--muted); }
+.nrm input[type="number"] { width: 58px; }
+.gtip { position: absolute; pointer-events: none; font: 600 12px/1 var(--font); color: #fff; background: rgba(20,24,26,.88);
+  padding: 4px 7px; border-radius: 6px; transform: translate(12px, -26px); white-space: nowrap; }
+.ahint { font-size: 11.5px; color: var(--muted); padding: 0 0 4px 100px; min-height: 0; }
+.ahint.warn { color: var(--warn); }
+.pipe { margin: 0 0 8px; padding: 7px 9px; border-radius: 6px; background: var(--err-bg); color: var(--err); font-size: 12px; }
+.pipe button { margin-left: 6px; }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--muted); margin: 7px 2px 2px; min-height: 16px; }
+.legend i, .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.tools { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.btn { font: inherit; border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 7px; padding: 5px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.icon { font: inherit; font-size: 16px; line-height: 1; border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 7px; width: 30px; height: 28px; cursor: pointer; }
+.card { border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin-bottom: 10px; overflow: hidden; }
+.card-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line2); }
+.card-h .name { font-weight: 600; flex: 1; }
+.card-h .meta { color: var(--muted); font-size: 11.5px; }
+.card-h .onoff { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); margin-left: auto; cursor: pointer; }
+.card-h .onoff input { margin: 0; accent-color: var(--accent); }
+.card-h .reset { font: inherit; font-size: 11px; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+.del { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
+.del:hover { color: var(--err); }
+.card-b { padding: 4px 10px 8px; }
+.row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; padding: 5px 0; }
+.ctl { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.unit { color: var(--muted); font-size: 12px; min-width: 10px; }
+.dial { width: 52px; height: 52px; flex: none; cursor: grab; touch-action: none; }
+.dial circle.r { fill: var(--bg); stroke: var(--border); }
+.dial line.t { stroke: var(--muted); stroke-width: 1; }
+.dial line.n { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.dial circle.h { fill: var(--accent); }
+.dial text { fill: var(--muted); font-size: 8px; font-family: var(--font); }
+.parts { margin-top: 4px; border-top: 1px solid var(--line2); padding-top: 6px; }
+.parts .lbl { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+.part { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 4px 0; }
+.part .pn { min-width: 0; }
+.part .pn small { color: var(--muted); display: block; font-size: 11px; }
+.part .custom { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding-left: 15px; }
+.switchrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12.5px; }
+details.more summary { cursor: pointer; color: var(--accent); font-size: 12px; padding: 4px 0; }
+.note { font-size: 12px; color: var(--muted); margin: 6px 0; }
+.note.warn, .w { background: var(--warn-bg); border-left: 3px solid var(--warn); color: var(--fg); padding: 6px 9px; border-radius: 6px; margin: 0 0 6px; font-size: 12px; }
+.mod { font-size: 12px; color: var(--muted); padding: 2px 0; }
+.help { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 10px; background: var(--card); }
+.help summary { cursor: pointer; font-weight: 600; }
+.help ol { padding-left: 18px; margin: 6px 0; } .help li { margin: 3px 0; } .help p { margin: 6px 0; color: var(--muted); font-size: 12px; }
+code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: rgba(127,127,127,.14); padding: 1px 4px; border-radius: 4px; }
+footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+#status { flex: 1; font-size: 12px; color: var(--muted); }
+#status.dirty::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
+#status.ok { color: var(--accent); } #status.bad { color: var(--err); }
+[hidden] { display: none !important; }
+</style></head>
+<body>
+<div class="app">
+  <div class="pipe" id="pipe" role="alert" hidden>Orca isn't running Non-planar when it slices: it isn't selected in this process preset (Process → Others → Slicing pipeline plugin, shown in Advanced mode). Saving selects it, or: <button class="btn primary" id="pipeSelect">Select it</button></div>
+  <header>
+    <div class="ttl">Cut planes</div>
+    <select id="obj" aria-label="Object"></select>
+    <button class="icon" id="reload" title="Reload the objects on the plate" aria-label="Reload">&#x21bb;</button>
+  </header>
+  <div class="view" id="view">
+    <canvas id="cv" aria-label="3D view of the object and its cut planes"></canvas>
+    <div class="vbtns"><button data-view="iso" class="on">3D</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button></div>
+    <div class="gbar"><button class="gbtn" id="pick" aria-pressed="false" title="Click a face of the part: the plane lies on it">Select face</button></div>
+    <div class="hint" id="hint">Drag to turn &middot; scroll to zoom &middot; Shift-drag to move</div>
+    <div class="gtip" id="gtip" hidden></div>
+    <div class="empty" id="empty">Pick an object to start.</div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="tools">
+    <button class="btn primary" id="add">+ Add plane</button>
+    <button class="btn" id="auto">Find leaning branches</button>
+  </div>
+  <div id="stale" class="note warn" hidden>These planes were placed before the object was resized, tilted or mirrored, so slicing ignores them. Check them, then save again.</div>
+  <div id="planes"></div>
+  <div id="mods"></div>
+  <div id="warn"></div>
+  <details class="help" id="help">
+    <summary>How it works</summary>
+    <ol>
+      <li>Pick an object. Grey parts print in normal flat layers.</li>
+      <li><b>Add a plane</b> where a part starts to lean or overhang, or press <b>Select face</b> and click the face to cut along (an overhang's underside, say).</li>
+      <li>Move it in the 3D view: drag the blue arrows to raise or lower it, the red ring to turn it around X, the green ring to turn it around Y,
+        the grey ball to slide it. Or use the three sliders: height, angle X and angle Y.</li>
+      <li>Everything above the plane gets a colour and is printed after everything below it. The stripes show its layers.</li>
+      <li>Separate pieces above one plane (two branches, say) are separate <b>parts</b>. Each part gets a build direction:
+        the plane's, flat, following its own lean, or your own.</li>
+      <li><b>Save</b>, then slice again. On printers other than Bambu Lab, check the exported G-code in <code>tools/gcode-viewer.html</code>.</li>
+    </ol>
+    <p>Planes are kept per object name and size. <code>np:cut</code> modifiers still work; they show here as dashed planes.
+      Steeper than your print head clears? You get a warning, and it still slices.</p>
+  </details>
+</div>
+<footer><button class="btn primary" id="save" disabled>Save</button><span id="status" role="status" aria-live="polite"></span></footer>
+<script>
+(function () {
+  "use strict";
+  var host = window.orca || null;
+  var PALETTE = ["#26a69a", "#ef8a3c", "#5b8def", "#d6588c", "#8bbf3f", "#a57be0", "#e8b931", "#45b6e6"];
+  var S = {objects: [], oid: null, name: "", mesh: null, size: [1, 1, 1], planes: [], mods: [], pv: null, seq: 0, dirty: false,
+    limits: {max_tilt: 0, segment_tilt: 40}, view: {yaw: -0.75, pitch: 0.42, zoom: 1, px: 0, py: 0},
+    sel: 0, pick: false, cam: null, gz: null, centres: [], hover: ""};
+  function $(id) { return document.getElementById(id); }
+  function send(m) { try { if (host && host.postMessage) host.postMessage(m); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function num(v, d) { var x = Number(v); return isFinite(x) ? x : d; }
+  function fmt(x, d) { var p = Math.pow(10, d == null ? 1 : d); return String(Math.round(x * p) / p); }
+  function rad(d) { return d * Math.PI / 180; }
+  function colorOf(slot) { return slot <= 0 ? null : PALETTE[(slot - 1) % PALETTE.length]; }
+  function dark() { var t = document.documentElement.getAttribute("data-orca-theme"); if (t) return t === "dark";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; }
+
+  // ------------------------------------------------------------ messages
+  if (host && host.onMessage) host.onMessage(function (m) { try { onMessage(m); } catch (e) { status(String(e), "bad"); } });
+  function onMessage(m) {
+    if (!m || typeof m !== "object") return;
+    if (m.type === "objects") {
+      S.objects = m.objects || []; S.limits = m.limits || S.limits;
+      var sel = $("obj"); sel.innerHTML = "";
+      S.objects.forEach(function (o) {
+        sel.appendChild(new Option(o.name + (o.planes ? "  • " + o.planes + (o.planes > 1 ? " planes" : " plane") : ""), o.id));
+      });
+      if (!S.objects.length) { S.mesh = null; $("empty").textContent = "No objects on the plate."; $("empty").hidden = false; render(); return; }
+      var keep = S.objects.some(function (o) { return o.id === S.oid; }) ? S.oid : (S.objects.filter(function (o) { return o.planes; })[0] || S.objects[0]).id;
+      sel.value = keep; load(keep);
+    } else if (m.type === "mesh") {
+      if (m.object !== S.oid) return;
+      S.name = m.name; S.size = m.size; S.mods = m.modifier_cuts || [];
+      S.mesh = {v: new Float32Array(m.vertices), f: new Uint32Array(m.faces)};
+      S.mesh.n = normals(S.mesh);
+      S.planes = (m.planes || []).map(function (p) { return withAngles(Object.assign({split: true, parts: []}, p)); });
+      S.pv = null; S.dirty = false; S.sel = 0; $("stale").hidden = !m.stale; $("empty").hidden = true;
+      setView("iso"); buildCards(); preview(true); status("");
+    } else if (m.type === "preview") {
+      if (m.seq !== S.seq) return;
+      S.pv = m; syncParts(); buildParts(); renderWarnings(); legend(); render();
+    } else if (m.type === "auto") {
+      if (m.object !== S.oid) return;
+      if (m.planes.length) { S.planes = m.planes.map(withAngles); S.dirty = true; buildCards(); preview(); }
+      status(m.message, m.planes.length ? "" : "bad");
+    } else if (m.type === "pipeline") {
+      // inside the Non-planar settings window, that window shows this once, above its tabs
+      $("pipe").hidden = m.selected !== false || window.parent !== window;
+      if (m.message) status(m.message, m.ok === false ? "bad" : "ok");
+    } else if (m.type === "stored") {
+      if (m.selected != null) onMessage({type: "pipeline", selected: m.selected});
+      if (m.ok) status("Saved in the process settings." + (m.mode === "tilted" ? " The mode was Off: it is now Tilted layers." : "") + " Press Slice plate.", "ok");
+      else status("Saved, but Orca didn't take it (" + m.message + "). Change any process setting and back, then slice.", "bad");
+    } else if (m.type === "saved") {
+      if (m.ok) { S.dirty = false; status("Saving…", "");
+        S.objects.forEach(function (o) { if (o.id === m.object) o.planes = m.count; }); refreshNames(); }
+      else status("Couldn't save the planes.", "bad");
+    } else if (m.type === "error") {
+      status(m.message, "bad");
+    }
+  }
+  $("pipeSelect").addEventListener("click", function () { send({cmd: "select"}); status("Selecting…"); });
+  function load(oid) { S.oid = oid; S.mesh = null; S.pv = null; $("empty").textContent = "Loading…"; $("empty").hidden = false; render(); send({cmd: "load", object: oid}); }
+  var pvTimer = 0;
+  function preview(now) {
+    clearTimeout(pvTimer);
+    var go = function () { S.seq++; send({cmd: "preview", object: S.oid, planes: S.planes, seq: S.seq}); };
+    if (now) go(); else pvTimer = setTimeout(go, 140);
+  }
+  function changed() { S.dirty = true; status(); render(); preview(); }
+  function refreshNames() {
+    var sel = $("obj");
+    S.objects.forEach(function (o, i) { if (sel.options[i]) sel.options[i].text = o.name + (o.planes ? "  • " + o.planes + (o.planes > 1 ? " planes" : " plane") : ""); });
+  }
+
+  // parts follow the preview: the slicer matched each part to its saved build
+  function syncParts() {
+    var info = (S.pv && S.pv.planes) || [];
+    S.planes.forEach(function (p, i) {
+      var pi = info[i]; if (!pi) return;
+      if (p.split === false) return;
+      p.parts = pi.parts.filter(function (q) { return q.at; }).map(function (q) { return {at: q.at, build: q.build || "plane"}; });
+    });
+  }
+
+  // ------------------------------------------------------------ cards
+  function slider(i, key, label, min, max, step, unit, title) {
+    var v = num(S.planes[i][key], 0);
+    return '<div class="row"' + (title ? ' title="' + esc(title) + '"' : "") + '><label for="p' + i + key + '">' + label + '</label><div class="ctl">' +
+      '<input type="range" data-i="' + i + '" data-k="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" aria-label="' + label + '">' +
+      '<input type="number" id="p' + i + key + '" data-i="' + i + '" data-k="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '">' +
+      '<span class="unit">' + unit + "</span></div></div>";
+  }
+  // the plane as two slopes that don't affect each other: ax, its slope front to back (+ turns its face towards
+  // you: the back edge rises), and ay, its slope left to right (+ turns its face to the right: the left edge rises).
+  // z = z0 + tan(ax) (y - y0) - tan(ay) (x - x0); n ~ (tan ay, -tan ax, 1). Changing one turns the plane about
+  // its own line along the other, which stays where it is.
+  function anglesOf(p) {
+    if (p.ax != null || p.ay != null) return [num(p.ax, 0), num(p.ay, 0)];
+    var n = normalOf(p), nz = Math.max(1e-9, n[2]);
+    return [Math.atan(-n[1] / nz) * 180 / Math.PI, Math.atan(n[0] / nz) * 180 / Math.PI];
+  }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  // tilt and direction follow the two angles (for the hints and older readers); never the other way round
+  function derive(p) {
+    var n = normalFromAngles(num(p.ax, 0), num(p.ay, 0)), t = Math.acos(Math.max(-1, Math.min(1, n[2]))) * 180 / Math.PI;
+    p.tilt = r2(t); p.dir = t > 0.01 ? r2(((Math.atan2(n[1], n[0]) * 180 / Math.PI) % 360 + 360) % 360) : 0;
+  }
+  function setAngles(p, ax, ay) { p.ax = r2(Math.max(-75, Math.min(75, ax))); p.ay = r2(Math.max(-75, Math.min(75, ay))); derive(p); }
+  function withAngles(p) { if (p.ax == null && p.ay == null) { var a = anglesOf(p); setAngles(p, a[0], a[1]); } return p; }
+  function normalFromAngles(ax, ay) {
+    var v = [Math.tan(rad(ay)), -Math.tan(rad(ax)), 1], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + 1);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+  function clearsTowards(az) {  // head slope that way (deg), blended between the sides; null when unknown
+    var sl = S.limits && S.limits.head_slopes; if (!sl) return null;
+    var c = Math.cos(rad(az)), s = Math.sin(rad(az));
+    return c * c * (c >= 0 ? sl.xpos : sl.xneg) + s * s * (s >= 0 ? sl.ypos : sl.yneg);
+  }
+  function leanWord(d) {  // the way the layers lean, as the user sees the plate from the front
+    var w = ["to the right", "to the back right", "to the back", "to the back left", "to the left", "to the front left", "to the front", "to the front right"];
+    return w[Math.round((((d % 360) + 360) % 360) / 45) % 8];
+  }
+  function angleHint(i) {
+    var el = $("ah" + i), p = S.planes[i]; if (!el || !p) return;
+    var t = num(p.tilt, 0), cl = t > 0.5 ? clearsTowards(num(p.dir, 0) + 180) : null;
+    if (t < 0.5) { el.textContent = "Flat plane: the part above prints in flat layers."; el.className = "ahint"; return; }
+    el.textContent = "Layers lean " + fmt(t, 1) + "° " + leanWord(num(p.dir, 0)) + (cl != null ? (t > cl + 0.5 ? " — your head clears about " + fmt(cl, 0) + "° that way: it slices, with a warning" : " — your head clears about " + fmt(cl, 0) + "° that way") : "");
+    el.className = "ahint" + (cl != null && t > cl + 0.5 ? " warn" : "");
+  }
+  function buildCards() {
+    var H = Math.max(1, S.size[2]), R = Math.ceil(Math.max(S.size[0], S.size[1]) / 2);
+    $("planes").innerHTML = S.planes.map(function (p, i) {
+      return '<div class="card' + (i === S.sel ? " sel" : "") + '" data-card="' + i + '"><div class="card-h"><span class="sw" style="background:' + planeColor(i) + '"></span>' +
+        '<span class="name">Plane ' + (i + 1) + '</span><span class="meta" id="meta' + i + '"></span>' +
+        '<label class="onoff" title="Off: the plane is kept but not used (preview and slicing)"><input type="checkbox" data-i="' + i + '" data-k="enabled"' +
+        (p.enabled !== false ? " checked" : "") + ' aria-label="Use plane ' + (i + 1) + '"> On</label>' +
+        '<button class="reset" data-reset="' + i + '" title="Back to a flat plane at half the object\'s height" aria-label="Reset plane ' + (i + 1) + '">Reset</button>' +
+        '<button class="del" data-del="' + i + '" title="Remove this plane" aria-label="Remove plane ' + (i + 1) + '">×</button></div><div class="card-b">' +
+        slider(i, "x", "Move X", -R, R, 0.5, "mm", "Slides the plane left / right") +
+        slider(i, "y", "Move Y", -R, R, 0.5, "mm", "Slides the plane to the front / back") +
+        slider(i, "z", "Move Z", 0, fmt(H, 1), 0.1, "mm", "Raises / lowers the plane") +
+        slider(i, "ay", "φ (phi)", -75, 75, 0.5, "°", "Tilts the plane left / right, around the Y axis (the green ring): + its face turns to the right (its left edge rises). Never changes θ") +
+        slider(i, "ax", "θ (theta)", -75, 75, 0.5, "°", "Tilts the plane towards / away from you, around the X axis (the red ring): + its face turns towards you (its back edge rises). Never changes φ") +
+        '<div class="ahint" id="ah' + i + '"></div>' +
+        '<details class="more"><summary>More</summary>' +
+        '<label class="switchrow"><input type="checkbox" data-i="' + i + '" data-k="split"' + (p.split !== false ? " checked" : "") + '> Separate pieces above it are separate parts</label></details>' +
+        '<div class="parts" id="parts' + i + '"></div></div></div>';
+    }).join("");
+    $("mods").innerHTML = S.mods.length ? '<div class="note">From modifiers (move them in Orca): ' + S.mods.map(function (m) {
+      return "<code>" + esc(m.name) + "</code> at " + fmt(m.z, 1) + " mm, " + fmt(m.tilt, 0) + "°"; }).join(", ") + "</div>" : "";
+    buildParts();
+    S.planes.forEach(function (p, i) { angleHint(i); });
+    updateHint();
+  }
+  // ------------------------------------------------------------ plane geometry helpers
+  function normalOf(p) {
+    if (p.ax != null || p.ay != null) return normalFromAngles(num(p.ax, 0), num(p.ay, 0));
+    var t = rad(num(p.tilt, 0)), d = rad(num(p.dir, 0)); return [Math.sin(t) * Math.cos(d), Math.sin(t) * Math.sin(d), Math.cos(t)];
+  }
+  function tiltLimit() { return 80; }  // planes you place aren't held to the head's limits: you get a warning instead
+  function setNormal(p, n) {  // a normal (a picked face) -> the two angles; true when they had to be limited
+    var l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) || 1;
+    var nz = Math.max(1e-9, n[2] / l), ax = Math.atan(-n[1] / l / nz) * 180 / Math.PI, ay = Math.atan(n[0] / l / nz) * 180 / Math.PI;
+    var cut = Math.abs(ax) > 75.25 || Math.abs(ay) > 75.25;
+    setAngles(p, ax, ay);
+    return cut;
+  }
+  function syncCard(i) {  // the card's inputs after the plane changed in the 3D view
+    var p = S.planes[i];
+    ["z", "ax", "ay", "x", "y"].forEach(function (k) {
+      document.querySelectorAll('[data-i="' + i + '"][data-k="' + k + '"]').forEach(function (o) { if (o.tagName === "INPUT" && o !== document.activeElement) o.value = num(p[k], 0); });
+    });
+    angleHint(i);
+  }
+  function select(i) {
+    if (i < 0 || i >= S.planes.length) return;
+    S.sel = i;
+    document.querySelectorAll(".card").forEach(function (c) { c.classList.toggle("sel", +c.getAttribute("data-card") === i); });
+    updateHint(); render();
+  }
+  function updateHint() {
+    var h = $("hint"); if (!h) return;
+    if (S.pick) h.textContent = "Click a face: the plane lies on it. Esc to cancel.";
+    else if (S.planes.length) h.textContent = "Plane " + (S.sel + 1) + ": drag the arrows to raise it, the red / green rings to turn it, ● to slide it";
+    else h.textContent = "Drag to turn · scroll to zoom · Shift-drag to move";
+  }
+  function planeColor(i) {
+    var info = S.pv && S.pv.planes && S.pv.planes[i], slot = info && info.parts[0] ? info.parts[0].slot : (S.mods.length + i + 1);
+    return colorOf(slot) || "#999";
+  }
+  var BUILDS = [["plane", "Same as the plane"], ["lean", "Follow its lean"], ["vertical", "Flat layers"], ["custom", "Custom"]];
+  function buildParts() {
+    var info = (S.pv && S.pv.planes) || [];
+    S.planes.forEach(function (p, i) {
+      var el = $("parts" + i), meta = $("meta" + i); if (!el) return;
+      var pi = info[i];
+      var head = document.querySelector('[data-card="' + i + '"] .sw'); if (head) head.style.background = planeColor(i);
+      if (!pi) { el.innerHTML = '<div class="lbl">Working…</div>'; return; }
+      if (pi.off) { el.innerHTML = '<div class="lbl">Off: kept, but not used when slicing.</div>'; if (meta) meta.textContent = "off"; return; }
+      if (!pi.parts.length) { el.innerHTML = '<div class="lbl">This plane doesn’t cut the object.</div>'; if (meta) meta.textContent = ""; return; }
+      if (meta) meta.textContent = pi.parts.length + (pi.parts.length > 1 ? " parts" : " part");
+      el.innerHTML = '<div class="lbl">Build direction of each part</div>' + pi.parts.map(function (q, j) {
+        var b = p.split === false ? (p.build || "plane") : q.build || "plane", kind = typeof b === "object" ? "custom" : b;
+        var lean = q.lean ? "the part leans " + fmt(q.lean[0], 0) + "°" + (q.lean[0] > 0.5 ? " " + leanWord(q.lean[1]) : "") : "";
+        var layers = q.tilt > 0.5 ? "its layers " + fmt(q.tilt, 0) + "° " + leanWord(q.dir) : "flat layers";
+        var ct = typeof b === "object" ? b : {tilt: Math.round(q.tilt), dir: Math.round(q.dir)};
+        return '<div class="part"><div class="pn"><span class="sw" style="background:' + (colorOf(q.slot) || "#999") + '"></span>' +
+          (pi.parts.length > 1 ? "Part " + String.fromCharCode(97 + j) : "Above the plane") + "<small>" + [lean, layers].filter(Boolean).join(" · ") + "</small></div>" +
+          '<select data-part="' + i + ":" + j + '" aria-label="Build direction">' + BUILDS.map(function (o) {
+            return '<option value="' + o[0] + '"' + (o[0] === kind ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
+          (kind === "custom" ? '<div class="custom">Tilt <input type="number" data-pc="' + i + ":" + j + ':tilt" min="0" max="85" step="1" value="' + ct.tilt + '">° towards ' +
+            '<input type="number" data-pc="' + i + ":" + j + ':dir" min="0" max="359" step="15" value="' + ct.dir + '">°</div>' : "") + "</div>";
+      }).join("");
+    });
+  }
+  function setPartBuild(i, j, b) {
+    var p = S.planes[i], q = S.pv && S.pv.planes[i] && S.pv.planes[i].parts[j];
+    if (!q) return;
+    if (p.split === false) { p.build = b; changed(); return; }
+    p.parts = p.parts || [];
+    var hit = null;
+    p.parts.forEach(function (e) { if (e.at && q.at && Math.abs(e.at[0] - q.at[0]) + Math.abs(e.at[1] - q.at[1]) + Math.abs(e.at[2] - q.at[2]) < 0.01) hit = e; });
+    if (hit) hit.build = b; else p.parts.push({at: q.at, build: b});
+    q.build = b; changed(); buildParts();
+  }
+  function renderWarnings() {
+    var w = (S.pv && S.pv.warnings) || [];
+    if (S.pv && S.pv.compression > 1.001) w = w.concat(["Layers come out " + fmt(S.pv.compression, 1) + "× your layer height so the tilted part fits Orca’s layer count. For tilted layers of your usual height, set the layer height to " +
+      fmt(100 / S.pv.compression, 0) + " % of it (0.2 mm → " + fmt(0.2 / S.pv.compression, 2) + " mm)."]);
+    $("warn").innerHTML = w.map(function (t) { return '<div class="w">' + esc(t) + "</div>"; }).join("");
+  }
+  function legend() {
+    var items = ['<span><i style="background:' + (dark() ? "#7c868b" : "#a8b2b7") + '"></i>flat layers</span>'];
+    (S.pv && S.pv.planes || []).forEach(function (pi, i) {
+      pi.parts.forEach(function (q, j) {
+        items.push('<span><i style="background:' + colorOf(q.slot) + '"></i>plane ' + (i + 1) + (pi.parts.length > 1 ? String.fromCharCode(97 + j) : "") + "</span>");
+      });
+    });
+    if (S.mods.length) items.push('<span><i style="background:' + colorOf(1) + '"></i>np:cut</span>');
+    $("legend").innerHTML = S.mesh ? items.join("") : "";
+  }
+
+  // ------------------------------------------------------------ inputs
+  document.addEventListener("input", function (ev) {
+    var t = ev.target, i = t.getAttribute("data-i"), k = t.getAttribute("data-k");
+    if (i != null && k && k !== "split") {
+      var v = Number(t.value); if (!isFinite(v)) return;
+      var pl0 = S.planes[+i];
+      if (k === "ax" || k === "ay") { var a0 = anglesOf(pl0); setAngles(pl0, k === "ax" ? v : a0[0], k === "ay" ? v : a0[1]); angleHint(+i); }
+      else pl0[k] = v;
+      document.querySelectorAll('[data-i="' + i + '"][data-k="' + k + '"]').forEach(function (o) { if (o !== t && o.tagName === "INPUT") o.value = v; });
+      if (+i !== S.sel) select(+i);
+      changed(); return;
+    }
+    var pc = t.getAttribute("data-pc");
+    if (pc) {
+      var a = pc.split(":"), q = S.pv.planes[+a[0]].parts[+a[1]], cur = typeof q.build === "object" ? Object.assign({}, q.build) : {tilt: Math.round(q.tilt), dir: Math.round(q.dir)};
+      cur[a[2]] = Number(t.value) || 0; setPartBuild(+a[0], +a[1], cur);
+    }
+  });
+  document.addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (t.getAttribute("data-k") === "split") { S.planes[+t.getAttribute("data-i")].split = t.checked; changed(); return; }
+    if (t.getAttribute("data-k") === "enabled") {
+      var ep = S.planes[+t.getAttribute("data-i")];
+      if (t.checked) delete ep.enabled; else ep.enabled = false;
+      changed(); return;
+    }
+    var pa = t.getAttribute("data-part");
+    if (pa) {
+      var a = pa.split(":"), v = t.value, q = S.pv.planes[+a[0]].parts[+a[1]];
+      setPartBuild(+a[0], +a[1], v === "custom" ? {tilt: Math.round(q.tilt), dir: Math.round(q.dir)} : v);
+    }
+  });
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button") : null; if (!b) return;
+    if (b.hasAttribute("data-del")) { S.planes.splice(+b.getAttribute("data-del"), 1); S.sel = Math.max(0, Math.min(S.sel, S.planes.length - 1)); buildCards(); changed(); }
+    else if (b.hasAttribute("data-reset")) {  // like the Cut tool's reset: flat, centred, half the object's height
+      var ri = +b.getAttribute("data-reset"), rp = S.planes[ri];
+      rp.x = 0; rp.y = 0; setAngles(rp, 0, 0); rp.z = Math.round(S.size[2] * 5) / 10;
+      syncCard(ri); changed();
+    }
+    else if (b.hasAttribute("data-view")) setView(b.getAttribute("data-view"));
+  });
+  $("obj").addEventListener("change", function () {
+    if (S.dirty && !confirmLeave()) { this.value = S.oid; return; }
+    load(this.value);
+  });
+  var leaveArmed = 0;
+  function confirmLeave() {
+    if (leaveArmed) { leaveArmed = 0; return true; }
+    leaveArmed = setTimeout(function () { leaveArmed = 0; }, 4000);
+    status("Unsaved planes: pick the object again to discard them, or Save first.", "bad");
+    return false;
+  }
+  $("reload").addEventListener("click", function () { send({cmd: "hello"}); });
+  $("add").addEventListener("click", function () {
+    if (!S.mesh) return;
+    var last = S.planes[S.planes.length - 1];
+    var np = {x: 0, y: 0, z: Math.round((last ? Math.min(S.size[2] * 0.95, last.z + S.size[2] * 0.2) : S.size[2] * 0.4) * 10) / 10,
+      split: true, parts: []}, la = last ? anglesOf(last) : [0, 20];
+    setAngles(np, la[0], la[1]);
+    S.planes.push(np);
+    S.sel = S.planes.length - 1; buildCards(); changed();
+    var cards = document.querySelectorAll(".card"); if (cards.length) cards[cards.length - 1].scrollIntoView({block: "nearest"});
+  });
+  $("auto").addEventListener("click", function () { if (S.oid) { status("Looking for leaning branches…"); send({cmd: "auto", object: S.oid}); } });
+  $("save").addEventListener("click", function () { if (S.oid) { status("Saving…"); send({cmd: "save", object: S.oid, planes: S.planes}); } });
+  document.addEventListener("keydown", function (ev) { if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S")) { ev.preventDefault(); $("save").click(); } });
+  function status(msg, cls) {
+    var st = $("status");
+    if (msg === undefined || msg === "") { st.textContent = S.dirty ? "Unsaved changes" : (S.mesh ? "Saved planes are used when you slice." : ""); st.className = S.dirty ? "dirty" : ""; }
+    else { st.textContent = msg; st.className = cls || ""; }
+    $("save").disabled = !S.oid || !S.mesh || !S.dirty;
+  }
+
+  // ------------------------------------------------------------ 3D view
+  function normals(m) {
+    var v = m.v, f = m.f, n = new Float32Array(f.length);
+    for (var t = 0; t < f.length; t += 3) {
+      var a = f[t] * 3, b = f[t + 1] * 3, c = f[t + 2] * 3;
+      var ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      n[t] = nx / l; n[t + 1] = ny / l; n[t + 2] = nz / l;
+    }
+    return n;
+  }
+  var VIEWS = {iso: [-0.75, 0.42], front: [0, 0.02], side: [-Math.PI / 2, 0.02], top: [0, Math.PI / 2 - 0.001]};
+  function setView(name) {
+    var v = VIEWS[name] || VIEWS.iso; S.view.yaw = v[0]; S.view.pitch = v[1]; S.view.zoom = 1; S.view.px = 0; S.view.py = 0;
+    document.querySelectorAll(".vbtns button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-view") === name); });
+    render();
+  }
+  var cv = $("cv"), raf = 0;
+  function render() { if (!raf) raf = (window.requestAnimationFrame || setTimeout)(function () { raf = 0; draw(); }); }
+  var colourCache = {};
+  function shadeColour(hex, k) {
+    var key = hex + k; if (colourCache[key]) return colourCache[key];
+    var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    var out = "rgb(" + Math.min(255, Math.round(r * k)) + "," + Math.min(255, Math.round(g * k)) + "," + Math.min(255, Math.round(b * k)) + ")";
+    colourCache[key] = out; return out;
+  }
+  function draw() {
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!S.mesh) return;
+    var dk = dark(), base = dk ? "#7c868b" : "#a8b2b7";
+    var sz = S.size, diag = Math.sqrt(sz[0] * sz[0] + sz[1] * sz[1] + sz[2] * sz[2]) || 1, zc = sz[2] / 2;
+    var cy = Math.cos(S.view.yaw), sy = Math.sin(S.view.yaw), cp = Math.cos(S.view.pitch), sp = Math.sin(S.view.pitch);
+    var s = S.view.zoom * Math.min(W, H) * 0.78 / diag, ox = W / 2 + S.view.px, oy = H / 2 + S.view.py + 6;
+    function P(x, y, z) {  // -> [screen x, screen y, depth]
+      var xr = x * cy - y * sy, yr = x * sy + y * cy, zr = z - zc;
+      return [ox + xr * s, oy - (yr * sp + zr * cp) * s, yr * cp - zr * sp];
+    }
+    S.cam = {cy: cy, sy: sy, cp: cp, sp: sp, s: s, ox: ox, oy: oy, zc: zc, P: P, diag: diag};
+    // build plate with a grid
+    var B = Math.max(sz[0], sz[1]) * 0.8 + 6, step = B > 60 ? 20 : 10;
+    var c0 = P(-B, -B, 0), c1 = P(B, -B, 0), c2 = P(B, B, 0), c3 = P(-B, B, 0);
+    ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath();
+    ctx.fillStyle = dk ? "rgba(255,255,255,0.05)" : "rgba(40,60,70,0.06)"; ctx.fill();
+    ctx.strokeStyle = dk ? "rgba(255,255,255,0.08)" : "rgba(40,60,70,0.10)"; ctx.lineWidth = 1;
+    for (var g = -Math.floor(B / step) * step; g <= B; g += step) {
+      var a1 = P(g, -B, 0), a2 = P(g, B, 0), b1 = P(-B, g, 0), b2 = P(B, g, 0);
+      ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+    }
+    // mesh
+    var v = S.mesh.v, f = S.mesh.f, nrm = S.mesh.n, nv = v.length / 3, nf = f.length / 3;
+    var X = new Float32Array(nv), Y = new Float32Array(nv), D = new Float32Array(nv);
+    for (var i = 0; i < nv; i++) { var p = P(v[3 * i], v[3 * i + 1], v[3 * i + 2]); X[i] = p[0]; Y[i] = p[1]; D[i] = p[2]; }
+    var vis = [], depth = new Float32Array(nf), lx = -0.42, ld = -0.62, lu = 0.66;
+    var slots = S.pv && S.pv.slots && S.pv.slots.length === nf ? S.pv.slots : null, phi = S.pv && S.pv.phi && S.pv.phi.length === nf ? S.pv.phi : null;
+    for (var t = 0; t < nf; t++) {
+      var nx = nrm[3 * t], ny = nrm[3 * t + 1], nz = nrm[3 * t + 2];
+      var nxr = nx * cy - ny * sy, nyr = nx * sy + ny * cy, nD = nyr * cp - nz * sp;
+      if (nD > 0.02) continue;  // back face
+      depth[t] = D[f[3 * t]] + D[f[3 * t + 1]] + D[f[3 * t + 2]];
+      vis.push(t);
+    }
+    vis.sort(function (a, b) { return depth[b] - depth[a]; });
+    var band = Math.max(0.6, diag / 60);
+    for (var q = 0; q < vis.length; q++) {
+      t = vis[q];
+      var nx2 = nrm[3 * t], ny2 = nrm[3 * t + 1], nz2 = nrm[3 * t + 2];
+      var nxr2 = nx2 * cy - ny2 * sy, nyr2 = nx2 * sy + ny2 * cy;
+      var nU = nyr2 * sp + nz2 * cp, nD2 = nyr2 * cp - nz2 * sp;
+      var lam = Math.max(0, nxr2 * lx + nD2 * ld + nU * lu);
+      var k = 0.5 + 0.55 * lam;
+      var slot = slots ? slots[t] : 0, col = colorOf(slot) || base;
+      if (phi && Math.floor(phi[t] / band) % 2) k *= 0.86;
+      k = Math.round(k * 40) / 40;
+      var fill = shadeColour(col, k);
+      var a = f[3 * t], b = f[3 * t + 1], c = f[3 * t + 2];
+      ctx.beginPath(); ctx.moveTo(X[a], Y[a]); ctx.lineTo(X[b], Y[b]); ctx.lineTo(X[c], Y[c]); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = fill; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+    // planes
+    var half = Math.max(sz[0], sz[1], sz[2]) * 0.62 + 2;
+    // the plane drawn like a table top: its edges run along X and Y and only rise or fall with the two
+    // slopes, so changing one tilt never turns the drawing about Z (it did when drawn square to the lean)
+    function quadCorners(x, y, z, n) {
+      var nz = Math.max(1e-6, n[2]), ax = Math.atan(-n[0] / nz), ay = Math.atan(-n[1] / nz);
+      var ex = [half * Math.cos(ax), 0, half * Math.sin(ax)], ey = [0, half * Math.cos(ay), half * Math.sin(ay)];
+      return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(function (c) {
+        return [x + c[0] * ex[0] + c[1] * ey[0], y + c[0] * ex[1] + c[1] * ey[1], z + c[0] * ex[2] + c[1] * ey[2]];
+      });
+    }
+    S.quads = [];
+    function quad(x, y, z, n, colour, dashed, selected) {
+      var corners = quadCorners(x, y, z, n), pts = corners.map(function (q) { return P(q[0], q[1], q[2]); });
+      S.quads.push(corners);
+      ctx.beginPath(); pts.forEach(function (pp, j) { if (j) ctx.lineTo(pp[0], pp[1]); else ctx.moveTo(pp[0], pp[1]); }); ctx.closePath();
+      ctx.globalAlpha = 0.16; ctx.fillStyle = colour; ctx.fill(); ctx.globalAlpha = 0.85;
+      ctx.setLineDash(dashed ? [6, 4] : []); ctx.strokeStyle = colour; ctx.lineWidth = selected ? 2.6 : 1.5; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      var pc = P(x, y, z); ctx.beginPath(); ctx.arc(pc[0], pc[1], 3.2, 0, 2 * Math.PI); ctx.fillStyle = colour; ctx.fill();
+      return pc;
+    }
+    S.centres = S.planes.map(function (pl, i) { return quad(num(pl.x, 0), num(pl.y, 0), num(pl.z, 0), normalOf(pl), pl.enabled === false ? "#9a9a9a" : planeColor(i), false, i === S.sel && !S.pick); });
+    S.mods.forEach(function (m) { var t = rad(num(m.tilt, 0)), d = rad(num(m.dir, 0));
+      quad(m.x, m.y, m.z, [Math.sin(t) * Math.cos(d), Math.sin(t) * Math.sin(d), Math.cos(t)], colorOf(1), true); });
+    // build directions
+    (S.pv && S.pv.arrows || []).forEach(function (ar) {
+      var L = diag * 0.2, a0 = P(ar.at[0], ar.at[1], ar.at[2]), a1 = P(ar.at[0] + L * ar.dir[0], ar.at[1] + L * ar.dir[1], ar.at[2] + L * ar.dir[2]);
+      var col = shadeColour(colorOf(ar.slot) || base, dk ? 1.25 : 0.7), ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a1[0] - 9 * Math.cos(ang - 0.42), a1[1] - 9 * Math.sin(ang - 0.42));
+      ctx.lineTo(a1[0] - 9 * Math.cos(ang + 0.42), a1[1] - 9 * Math.sin(ang + 0.42)); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(a0[0], a0[1], 2.6, 0, 2 * Math.PI); ctx.fill();
+    });
+    drawHandles(ctx, P, diag, dk);
+  }
+  // ------------------------------------------------------------ gizmo (Unlayered-style handles)
+  // blue arrows: height; red ring: turn around X; green ring: turn around Y; grey ball: slide
+  var HANDLE = {move: "#8c969b", height: "#3d8bfd", rx: "#e05555", ry: "#4caf50", stick: "#e8c547"};
+  function handleLen() { return Math.max(4, (S.cam ? S.cam.diag : 20) * 0.22); }
+  // a ring's plane (two unit directions; its angles run from e1 towards e2). The red ring turns the plane about its
+  // own left-right line (so its left-right slope stays), the green one about its own front-back line.
+  function ringBasis(axis, pl) {
+    var a = anglesOf(pl), ax = rad(a[0]), ay = rad(a[1]);
+    if (axis === 0) return {e1: [0, 1, 0], e2: [Math.sin(ay), 0, Math.cos(ay)]};
+    return {e1: [1, 0, 0], e2: [0, -Math.sin(ax), Math.cos(ax)]};
+  }
+  function ringAt(C, b, r, t) { var c = Math.cos(t), s = Math.sin(t); return [C[0] + r * (c * b.e1[0] + s * b.e2[0]), C[1] + r * (c * b.e1[1] + s * b.e2[1]), C[2] + r * (c * b.e1[2] + s * b.e2[2])]; }
+  function ringPoints(P, C, b, R) {  // the ring through C, projected
+    var out = [];
+    for (var k = 0; k <= 72; k++) { var q = ringAt(C, b, R, k * Math.PI / 36); out.push(P(q[0], q[1], q[2])); }
+    return out;
+  }
+  function drawRing(ctx, pts, colour, hot, P, C, b, R) {
+    ctx.strokeStyle = colour; ctx.lineWidth = hot ? 3.2 : 2; ctx.globalAlpha = hot ? 1 : 0.85;
+    ctx.beginPath(); pts.forEach(function (q, k) { if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke();
+    ctx.lineWidth = 1.2;
+    for (var k = 0; k < 72; k += 3) {  // ticks every 15 degrees, longer every 45
+      var t = k * Math.PI / 36, c = Math.cos(t), s = Math.sin(t), r2 = R * (k % 9 ? 0.93 : 0.86);
+      var a = pts[k], w = ringAt(C, b, r2, t), q = P(w[0], w[1], w[2]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawHandles(ctx, P, diag, dk) {
+    S.gz = null;
+    var pl = S.planes[S.sel]; if (!pl || S.pick) return;
+    var x = num(pl.x, 0), y = num(pl.y, 0), z = num(pl.z, 0), n = normalOf(pl), L = handleLen(), H = L * 0.55, C = [x, y, z];
+    var c = P(x, y, z), tip = P(x + n[0] * L * 0.8, y + n[1] * L * 0.8, z + n[2] * L * 0.8), up = P(x, y, z + H), dn = P(x, y, z - H);
+    var R = L * 1.05, bx = ringBasis(0, pl), by = ringBasis(1, pl), rx = ringPoints(P, C, bx, R), ry = ringPoints(P, C, by, R);
+    ctx.lineCap = "round";
+    drawRing(ctx, rx, HANDLE.rx, S.hover === "rx" || (S.dragging === "rx"), P, C, bx, R);
+    drawRing(ctx, ry, HANDLE.ry, S.hover === "ry" || (S.dragging === "ry"), P, C, by, R);
+    // build direction (the plane's normal), for reference
+    ctx.strokeStyle = HANDLE.stick; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+    ctx.fillStyle = HANDLE.stick; ctx.beginPath(); ctx.arc(tip[0], tip[1], 3.2, 0, 2 * Math.PI); ctx.fill();
+    // height arrows (world Z)
+    [[up, 1], [dn, -1]].forEach(function (a) {
+      var q = a[0], ang = Math.atan2(q[1] - c[1], q[0] - c[0]), big = S.hover === "height" || S.dragging === "height";
+      ctx.strokeStyle = HANDLE.height; ctx.lineWidth = big ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      var r = big ? 11 : 9; ctx.fillStyle = HANDLE.height; ctx.beginPath(); ctx.moveTo(q[0] + r * Math.cos(ang), q[1] + r * Math.sin(ang));
+      ctx.lineTo(q[0] + r * 0.6 * Math.cos(ang + 2.1), q[1] + r * 0.6 * Math.sin(ang + 2.1)); ctx.lineTo(q[0] + r * 0.6 * Math.cos(ang - 2.1), q[1] + r * 0.6 * Math.sin(ang - 2.1));
+      ctx.closePath(); ctx.fill();
+    });
+    // move ball
+    ctx.fillStyle = HANDLE.move; ctx.strokeStyle = dk ? "#1d2326" : "#ffffff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c[0], c[1], S.hover === "move" ? 8.5 : 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    S.gz = {c: c, tip: tip, up: up, dn: dn, rx: rx, ry: ry, C: C, R: R};
+  }
+  function ray(mx, my) {  // the view ray under the mouse, in object coordinates (depth grows away from the viewer)
+    var k = S.cam, right = (mx - k.ox) / k.s, upv = (k.oy - my) / k.s;
+    return {o: [k.cy * right + k.sy * k.sp * upv, -k.sy * right + k.cy * k.sp * upv, k.cp * upv + k.zc],
+            d: [k.sy * k.cp, k.cy * k.cp, -k.sp]};
+  }
+  function nearPolyline(pts, mx, my, r) {
+    for (var k = 1; k < pts.length; k++) {
+      var a = pts[k - 1], b = pts[k], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy;
+      var t = l2 > 0 ? Math.max(0, Math.min(1, ((mx - a[0]) * vx + (my - a[1]) * vy) / l2)) : 0;
+      if (Math.hypot(a[0] + t * vx - mx, a[1] + t * vy - my) <= r) return true;
+    }
+    return false;
+  }
+  function hitHandle(mx, my) {
+    var g = S.gz; if (!g) return "";
+    function near(q, r) { return q && Math.hypot(q[0] - mx, q[1] - my) <= r; }
+    if (near(g.c, 11)) return "move";
+    if (near(g.up, 13) || near(g.dn, 13)) return "height";
+    if (nearPolyline(g.rx, mx, my, 6)) return "rx";
+    if (nearPolyline(g.ry, mx, my, 6)) return "ry";
+    return "";
+  }
+  function hitCentre(mx, my) {
+    for (var i = 0; i < S.centres.length; i++) if (S.centres[i] && Math.hypot(S.centres[i][0] - mx, S.centres[i][1] - my) <= 9) return i;
+    return -1;
+  }
+  function ringAngle(b, C, mx, my) {  // where the mouse is around the ring (deg), or null when the ring is seen edge-on
+    var r = ray(mx, my), e1 = b.e1, e2 = b.e2;
+    var N = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    var den = N[0] * r.d[0] + N[1] * r.d[1] + N[2] * r.d[2];
+    if (Math.abs(den) < 0.12) return null;
+    var t = (N[0] * (C[0] - r.o[0]) + N[1] * (C[1] - r.o[1]) + N[2] * (C[2] - r.o[2])) / den;
+    var q = [r.o[0] + t * r.d[0] - C[0], r.o[1] + t * r.d[1] - C[1], r.o[2] + t * r.d[2] - C[2]];
+    return Math.atan2(q[0] * e2[0] + q[1] * e2[1] + q[2] * e2[2], q[0] * e1[0] + q[1] * e1[1] + q[2] * e1[2]) * 180 / Math.PI;
+  }
+  function showTip(text, mx, my) {
+    var g = $("gtip"); if (!g) return;
+    if (text == null) { g.hidden = true; return; }
+    g.textContent = text; g.style.left = mx + "px"; g.style.top = my + "px"; g.hidden = false;
+  }
+  function dragHandle(mode, start, mx, my, snap) {
+    var pl = S.planes[S.sel], k = S.cam; if (!pl || !k) return;
+    var R = Math.ceil(Math.max(S.size[0], S.size[1]) / 2) + 5, r = ray(mx, my);
+    if (mode === "move") {
+      if (Math.abs(r.d[2]) > 0.08) {
+        var t = (num(pl.z, 0) - r.o[2]) / r.d[2], x = r.o[0] + t * r.d[0], y = r.o[1] + t * r.d[1];
+        pl.x = Math.round(Math.max(-R, Math.min(R, x)) * 10) / 10; pl.y = Math.round(Math.max(-R, Math.min(R, y)) * 10) / 10;
+      } else {  // looking along the bed: slide sideways on screen
+        var dx = (mx - start.mx) / k.s;
+        pl.x = Math.round(Math.max(-R, Math.min(R, start.x + k.cy * dx)) * 10) / 10; pl.y = Math.round(Math.max(-R, Math.min(R, start.y - k.sy * dx)) * 10) / 10;
+      }
+      showTip(null);
+    } else if (mode === "height") {
+      var per = Math.max(0.15, k.cp) * k.s;
+      pl.z = Math.round(Math.max(0, Math.min(S.size[2], start.z - (my - start.my) / per)) * 10) / 10;
+      showTip("Z: " + fmt(pl.z, 1) + " mm", mx, my);
+    } else if (mode === "rx" || mode === "ry") {
+      var axis = mode === "rx" ? 0 : 1, now = ringAngle(start.basis, start.C, mx, my), delta, v;
+      var ang = start.angles.slice(), step = snap ? 5 : 0.5, other = rad(ang[1 - axis]);
+      if (now == null || start.a0 == null) v = start.angles[axis] - (my - start.my) * 0.5;  // edge-on: drag up / down
+      else {
+        delta = now - start.a0; while (delta > 180) delta -= 360; while (delta < -180) delta += 360;
+        // the ring turns the plane about its own line: back from that turn to the slope it sets
+        var s0 = axis === 0 ? 1 : -1, t0 = Math.atan(s0 * Math.tan(rad(start.angles[axis])) * Math.cos(other));
+        var t1 = Math.max(-1.55, Math.min(1.55, t0 + rad(delta)));
+        v = Math.atan(s0 * Math.tan(t1) / Math.cos(other)) * 180 / Math.PI;
+      }
+      ang[axis] = Math.max(-75, Math.min(75, Math.round(v / step) * step));
+      setAngles(pl, ang[0], ang[1]);
+      showTip((axis === 0 ? "θ: " : "φ: ") + fmt(ang[axis], 1) + "°", mx, my);
+    }
+    syncCard(S.sel);
+    S.dirty = true; status();
+    render(); preview();
+  }
+  function pickFace(mx, my) {
+    var m = S.mesh, k = S.cam; if (!m || !k) return false;
+    var v = m.v, f = m.f, nrm = m.n, P = k.P, best = -1, bestD = Infinity, nf = f.length / 3;
+    for (var t = 0; t < nf; t++) {
+      var a = P(v[3 * f[3 * t]], v[3 * f[3 * t] + 1], v[3 * f[3 * t] + 2]), b = P(v[3 * f[3 * t + 1]], v[3 * f[3 * t + 1] + 1], v[3 * f[3 * t + 1] + 2]),
+          c = P(v[3 * f[3 * t + 2]], v[3 * f[3 * t + 2] + 1], v[3 * f[3 * t + 2] + 2]);
+      var d1 = (b[0] - a[0]) * (my - a[1]) - (b[1] - a[1]) * (mx - a[0]), d2 = (c[0] - b[0]) * (my - b[1]) - (c[1] - b[1]) * (mx - b[0]),
+          d3 = (a[0] - c[0]) * (my - c[1]) - (a[1] - c[1]) * (mx - c[0]);
+      if ((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) continue;
+      var dep = (a[2] + b[2] + c[2]) / 3;
+      if (dep < bestD) { bestD = dep; best = t; }
+    }
+    if (best < 0) return false;
+    var r = ray(mx, my), n = [nrm[3 * best], nrm[3 * best + 1], nrm[3 * best + 2]], a0 = 3 * f[3 * best];
+    var den = n[0] * r.d[0] + n[1] * r.d[1] + n[2] * r.d[2];
+    var tt = Math.abs(den) > 1e-9 ? (n[0] * (v[a0] - r.o[0]) + n[1] * (v[a0 + 1] - r.o[1]) + n[2] * (v[a0 + 2] - r.o[2])) / den : 0;
+    var hit = [r.o[0] + tt * r.d[0], r.o[1] + tt * r.d[1], r.o[2] + tt * r.d[2]];
+    if (n[2] < 0) n = [-n[0], -n[1], -n[2]];  // layers build upwards: the plane's normal points up
+    if (n[2] < 0.087) { status("That face is (almost) vertical. A cut plane can tilt at most " + fmt(tiltLimit(), 1) + "°: pick a sloped or flat face.", "bad"); return true; }
+    if (!S.planes.length) { S.planes.push(withAngles({x: 0, y: 0, z: 0, tilt: 0, dir: 0, split: true, parts: []})); S.sel = 0; buildCards(); }
+    var pl = S.planes[S.sel];
+    pl.x = Math.round(hit[0] * 10) / 10; pl.y = Math.round(hit[1] * 10) / 10; pl.z = Math.round(Math.max(0, Math.min(S.size[2], hit[2])) * 10) / 10;
+    var t0 = Math.acos(Math.min(1, n[2])) * 180 / Math.PI, cut = setNormal(pl, n);
+    setPick(false); syncCard(S.sel); S.dirty = true;
+    status(cut ? "That face slopes " + fmt(t0, 0) + "°; a cut plane can lean at most " + fmt(pl.tilt, 1) + "°." :
+      "Plane " + (S.sel + 1) + " now lies on that face (" + fmt(pl.tilt, 1) + "°).", cut ? "bad" : "ok");
+    render(); preview();
+    return true;
+  }
+  function setPick(on) {
+    S.pick = !!on; $("pick").setAttribute("aria-pressed", S.pick ? "true" : "false"); cv.classList.toggle("pick", S.pick); updateHint(); render();
+  }
+  $("pick").addEventListener("click", function () { if (S.mesh) setPick(!S.pick); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && S.pick) setPick(false); });
+  $("planes").addEventListener("focusin", function (ev) { var c = ev.target.closest ? ev.target.closest(".card") : null; if (c) { var i = +c.getAttribute("data-card"); if (i !== S.sel) select(i); } });
+  $("planes").addEventListener("pointerdown", function (ev) { var c = ev.target.closest ? ev.target.closest(".card") : null; if (c) { var i = +c.getAttribute("data-card"); if (i !== S.sel) select(i); } });
+  // orbit / pan / zoom
+  var drag = null;
+  function local(ev) { var r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+  cv.addEventListener("pointerdown", function (ev) {
+    var m = local(ev), left = ev.button === 0 && !ev.shiftKey;
+    if (left && S.pick) { if (pickFace(m[0], m[1])) return; }
+    var h = left ? hitHandle(m[0], m[1]) : "";
+    if (!h && left) { var ci = hitCentre(m[0], m[1]); if (ci >= 0 && ci !== S.sel) { select(ci); h = "move"; } }
+    if (h) {
+      var pl = S.planes[S.sel], C = [num(pl.x, 0), num(pl.y, 0), num(pl.z, 0)];
+      var rb = h === "rx" ? ringBasis(0, pl) : h === "ry" ? ringBasis(1, pl) : null;
+      drag = {handle: h, start: {mx: m[0], my: m[1], x: C[0], y: C[1], z: C[2], C: C, angles: anglesOf(pl), basis: rb,
+        a0: rb ? ringAngle(rb, C, m[0], m[1]) : null}};
+      S.dragging = h;
+    } else drag = {x: ev.clientX, y: ev.clientY, pan: ev.shiftKey || ev.button === 1 || ev.button === 2};
+    cv.classList.add("drag");
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  cv.addEventListener("pointermove", function (ev) {
+    var m = local(ev);
+    if (!drag) { var h = S.pick ? "" : hitHandle(m[0], m[1]); if (h !== S.hover) { S.hover = h; cv.classList.toggle("handle", !!h); render(); } return; }
+    if (drag.handle) { dragHandle(drag.handle, drag.start, m[0], m[1], ev.shiftKey); return; }
+    var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY;
+    if (drag.pan) { S.view.px += dx; S.view.py += dy; }
+    else { S.view.yaw += dx * 0.01;  // the model turns the way the mouse moves (as in Orca)
+ S.view.pitch = Math.max(-0.2, Math.min(Math.PI / 2 - 0.001, S.view.pitch + dy * 0.01)); }
+    document.querySelectorAll(".vbtns button").forEach(function (b) { b.classList.remove("on"); });
+    render();
+  });
+  cv.addEventListener("pointerup", function () { if (drag && drag.handle) preview(true); drag = null; S.dragging = ""; showTip(null); cv.classList.remove("drag"); render(); });
+  cv.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+  cv.addEventListener("wheel", function (ev) { ev.preventDefault(); S.view.zoom = Math.max(0.3, Math.min(8, S.view.zoom * Math.exp(-ev.deltaY * 0.0015))); render(); }, {passive: false});
+  cv.addEventListener("dblclick", function () { setView("iso"); });
+  if (window.ResizeObserver) new ResizeObserver(render).observe($("view")); else window.addEventListener("resize", render);
+  if (window.matchMedia) try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { legend(); render(); }); } catch (e) {}
+
+  status("");
+  send({cmd: "hello"});
+  window.__cp = {state: S, onMessage: onMessage, pickFace: pickFace, select: select, setPick: setPick, anglesOf: anglesOf,
+    normalFromAngles: normalFromAngles, ringAngle: ringAngle, hitHandle: hitHandle};
+})();
+</script>
+</body></html>

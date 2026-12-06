@@ -1,0 +1,125 @@
+NON-PLANAR ORCASLICER PLUGIN - BAMBU LAB A1
+===========================================
+
+Checked with OrcaSlicer 2.5.1 and 2.5.3 (the test parts: extras, a cut plane, the PETG interface, curved
+and conformal tops): same results.
+Full reference: README.md. Test parts: test-kit/.
+
+
+1. INSTALL / UPDATE
+-------------------
+- Orca in Advanced mode. Plugins > Install local plugin > nonplanar_orca_plugin.py.
+  Allow threads (Yes) and "open" (Yes) when asked.
+- Update: same, Overwrite, then re-tick Activate in the Plugins list (Orca disables it) and allow threads.
+  The settings window's title shows the build.
+- Enable per process: Process > Others > Slicing pipeline plugin = Non-planar.
+- Settings: Space > "Non-planar settings" (tabs: Layers, Print head, Cut planes, Advanced). Save writes into
+  the process preset; save the preset in Orca to keep it.
+
+
+2. A1 SET-UP
+------------
+Printer "Bambu Lab A1 0.4 nozzle", process "0.20mm Standard @BBL A1".
+
+Print head tab (One angle per side). Angles are from the nozzle tip to the lowest part that sticks out on
+that side: atan(up / out). Measured on an A1:
+
+  Head                                   Right(+X) Left(-X) Back(+Y) Front(-Y)  Head check then allows
+  -------------------------------------  --------- -------- -------- ---------  ------------------------------
+  Standard (part fan, ducts and           10        10       10       10        9.5 deg all round: gentle
+  silicone sock fitted; 10 or less)                                             curved tops only, no tilting
+  Part fan, ducts and sock removed        45        45       38       45        43.8 sides/front, 36.8 back,
+                                                                                30.7 on the worst diagonal
+
+  Use your own measurement if it is smaller. Both: Envelope radius 60 mm, Nozzle length 4.8 mm (Bambu:
+  4.76), Gantry height 25 mm. Head check: Warn (slice as set and report) or Avoid (curved tops/bottoms stay
+  flat where the head would touch).
+
+Advanced tab: Warn above tilt 25 (the flat tip rubs the previous bead by ~0.18 mm at 20 deg; the plugin
+warns), Max print height 250 (A1: 256).
+
+No part fan: filament > Cooling > "slow printing down for better layer cooling", ~12 s layer time. PLA
+strings more without the fan: drop to ~210 C before touching retraction.
+
+Check your angles with test-kit/08-slope-ladder.stl (Curved tops, Steepest curved slope 40): only the
+ramps the head clears get curved; rotate 0/180/+90/-90 deg about Z to test right/left/back/front. Scuffs on
+a curved ramp = that angle is too high.
+
+
+3. WORKFLOW
+-----------
+Modes (Layers tab): Curved tops (sloped/domed tops, limited by the head check: with the fan and sock off
+~31 deg in the worst direction, up to ~44 to the sides), Tilted layers (overhangs and leaning parts via cut planes), Conical (mushrooms, flared rims; or
+inward over a cavity), Conformal (wavy/domed tops on a taller part; steeper than "Steepest layer slope" ends
+in steps; "Finish with curved top shells" 3 makes the top curved shells over the real top instead), Flat +
+extras (waves, curved bottoms, catenary bridges).
+
+Curved shells (Curved tops, conformal top shells) are the top of Orca's top skin: under them only "top shell
+layers" less the shells stay solid (at least one, a bridge over the infill). On slopes the shells lie a full
+layer apart across the surface and carry the plastic for that, so a steep top gets up to 1.8x the plastic per
+line: check the filament's max volumetric speed.
+
+Cut planes tab: Add plane / Select face / Find leaning branches. Move X/Y/Z, phi (tilt about Y, + = face
+turns right, towards +X), theta (tilt about X, + = towards you). Everything above a plane prints in its own
+tilted layers, after the part below; each separate piece above a plane can follow the plane, stay flat,
+follow its own lean, or a custom direction. Planes are stored by object name and turn with the object about
+Z; tipping, scaling or mirroring the object drops them (with a warning).
+
+Layer height: stock Orca only makes layers up to the part's real height, so tilted layers come out 1/c
+thicker. The plugin's message gives the layer height to set for the tilted thickness you want.
+
+np: modifiers (win over the window): np:off, np:curved_tops shells=4 max_angle=30, np:tilted angle=20
+dir=90, np:conical angle=15 inward, np:conformal max_angle=20, np:cut (thin box = cut plane), np:block /
+np:enforce.
+
+Preview: on the A1 Orca previews the rewritten G-code (the non-planar result). Its time, filament totals
+and change count are those of the flat plan.
+
+
+4. SUPPORTS AND A SECOND FILAMENT (AMS LITE)
+--------------------------------------------
+- With cut planes, supports (normal or tree) are planned on the part's real shape and printed flat at
+  Orca's heights, each piece just before the tilted layers reach it, at Orca's speed for it (interface at
+  the interface speed, capped by the filament's max volumetric speed).
+- Interface in another filament (e.g. PETG under PLA): Support > Support/raft interface = filament 2, prime
+  tower on. Tested with Top Z distance 0. If Orca's own section of that filament comes too late for the
+  tilted layers, the plugin adds one change pair of its own: Orca's change (cut, load, purge), Orca's
+  tower purge/priming on top of the tower, the interface, the change back, priming, continue. Orca's change
+  that would then print nothing is removed.
+- If the tower can't take it (Orca builds the tower on past that height, or something tall is near it for
+  the head), the change purges everything into the chute instead (Orca's chute + tower amounts, +20 %).
+
+
+5. TEST MODELS (test-kit/, import without rotating)
+---------------------------------------------------------
+  #  File                       Settings                                              Shows
+  -- -------------------------  ----------------------------------------------------  -------------------------
+  1  07-wave-coaster.stl        Flat + extras, Waves: Top shells, Ripple, 0.4, 12     top ripples, < half a layer
+  2  01-ramp-15deg.stl          Curved tops (defaults)                                smooth 15 deg slope
+  3  02-dome.stl                Curved tops (defaults)                                smooth dome, spiral top
+  4  06-mushroom.stl            Conical, 15 deg, outward, start 1 mm                  40 deg cap on cone layers
+  5  03-bracket-45deg.stl       Cut plane: Z 8, phi +20 (towards the arm), X -3       45 deg overhang, 20 deg layers
+  6  05-leaning-column.stl      Cut planes > Find leaning branches                    automatic cut, 30 deg lean
+  7  04-y-branches.stl          Cut plane: Z 11, flat; both parts: own lean           two leans from one plane
+  8  08-slope-ladder.stl        Curved tops, steepest slope 40                        checks your head angles
+  9  12-upside-down-l.stl       Tilted layers; cut plane Z 24, phi +20 (towards the    tilted arm over flat support;
+     (60 x 30 x 60, arm +X,     arm); Support normal or tree; optional: interface =   with filament 2: one change
+     underside at 30 mm)        filament 2 + prime tower                              pair, primed on the tower
+  10 13-wavy-plate.stl          Conformal, Steepest layer slope 25                    layers morph into an 8-lobe
+     (50 mm round, waves to                                                           wavy top; steeper than 25
+     2.5 mm, ~38 deg)                                                                 ends in steps (reported)
+                                + Finish with curved top shells 3                     one continuous curved top
+
+Extras (curved bottoms, catenary bridges, infill waves): see test-kit/README.md.
+
+
+6. CHECKS AND LIMITS
+--------------------
+- Read the plugin's notifications after every slice: they report what it changed and what to change.
+- The plugin never lets a travel or step-down go into printed plastic (final check over the whole file),
+  lifts over everything printed around Bambu's nozzle checks (G39 / G39.3) and timelapse, and retracts the
+  travels it lifts.
+- Tilted layers sag on overhangs without a part fan: slow them down.
+- Watch the first tilted layers of a new part. The A1 moves the bed in Y: keep the plate clear around it.
+- To report a problem: the exported G-code, screenshots of the message and the Preview, photos with side
+  light, and Orca's log (Help > Show Configuration Folder > log > newest python_*.log).

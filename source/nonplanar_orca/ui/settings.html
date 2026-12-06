@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non-planar settings</title>
+<style>
+:root { --bg: var(--orca-bg, #ffffff); --fg: var(--orca-fg, #1f2328); --muted: var(--orca-muted, #656d76);
+  --accent: var(--orca-accent, #009688); --accent-fg: var(--orca-accent-fg, #ffffff); --border: var(--orca-border, #d0d7de);
+  --soft: color-mix(in srgb, var(--accent) 10%, var(--bg)); --part: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --warn: #a35f00; --bad: #c62828; --ok: #2e7d32; color-scheme: light dark; --scroll: #8a8f92;
+  --line: rgba(127,127,127,.26); --line2: rgba(127,127,127,.13);
+  --pv-top: #f8fbfc; --pv-bot: #e6edf0; --bed-top: #cfd8dd; --bed-bot: #aab7be; --part-fill: rgba(110,130,140,.10);
+  --outline: rgba(40,55,62,.45); --pill-bg: rgba(255,255,255,.94);
+  --bead: #b4bfc6; --bead-hi: #e4eaee; --bead-np: #23a796; --bead-np-hi: #9be4da; --bead-shell: #00796b; --bead-shell-hi: #5fcfc0;
+  --sink: #b9c3c8; --metal-edge: rgba(40,50,55,.55); --sock: #e2834f; --brass: #d7ad4f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-orca-theme="light"]) { --bg: var(--orca-bg, #1e1e1e); --fg: var(--orca-fg, #e6e6e6);
+  --muted: var(--orca-muted, #9aa0a6); --border: var(--orca-border, #3c3c3c); --scroll: #6e7477; --bad: #ef6c6c; --ok: #66bb6a; --warn: #ffb74d;
+    --pv-top: #30373a; --pv-bot: #23282b; --bed-top: #50595e; --bed-bot: #3a4246; --part-fill: rgba(200,215,220,.06);
+    --outline: rgba(225,235,238,.35); --pill-bg: rgba(36,41,43,.94);
+    --bead: #5c676d; --bead-hi: #85929a; --bead-np: #1c9384; --bead-np-hi: #5fd0c2; --bead-shell: #2bb8a7; --bead-shell-hi: #8ff0e3;
+    --sink: #79858b; --metal-edge: rgba(0,0,0,.5); --sock: #c86c3c; --brass: #c79b3e; } }
+:root[data-theme="dark"], :root[data-orca-theme="dark"] { --bg: var(--orca-bg, #1e1e1e); --fg: var(--orca-fg, #e6e6e6); --muted: var(--orca-muted, #9aa0a6); --scroll: #6e7477;
+  --border: var(--orca-border, #3c3c3c); --bad: #ef6c6c; --ok: #66bb6a; --warn: #ffb74d;
+    --pv-top: #30373a; --pv-bot: #23282b; --bed-top: #50595e; --bed-bot: #3a4246; --part-fill: rgba(200,215,220,.06);
+    --outline: rgba(225,235,238,.35); --pill-bg: rgba(36,41,43,.94);
+    --bead: #5c676d; --bead-hi: #85929a; --bead-np: #1c9384; --bead-np-hi: #5fd0c2; --bead-shell: #2bb8a7; --bead-shell-hi: #8ff0e3;
+    --sink: #79858b; --metal-edge: rgba(0,0,0,.5); --sock: #c86c3c; --brass: #c79b3e; }
+* { box-sizing: border-box; }
+/* a scroll bar as dark as the Cut planes tab's (Windows drew the page's own one very light) */
+html { scrollbar-color: var(--scroll) var(--bg); scrollbar-gutter: stable; }  /* same width with or without a scroll bar */
+[hidden] { display: none !important; }  /* the footer and other flex / grid boxes too */
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--orca-font, system-ui, sans-serif); }
+main { padding: 10px 14px 72px; max-width: 680px; }
+h1 { font-size: 15px; margin: 0 0 2px; } .sub { color: var(--muted); margin: 0 0 8px; }
+h2 { font-size: 13px; margin: 0 0 6px; } h3 { font-size: 13px; margin: 0 0 4px; }
+nav.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: 0 0 10px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 7px 8px; color: var(--muted);
+  font: inherit; cursor: pointer; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+section.box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; min-width: 0; }
+.intro { color: var(--muted); margin: 0 0 8px; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+@media (max-width: 400px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mode { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px 7px; cursor: pointer; background: none; color: inherit;
+  text-align: left; font: inherit; min-width: 0; }
+.mode svg { display: block; width: 100%; height: 50px; margin-bottom: 3px; }
+.mode b { display: block; } .mode span { color: var(--muted); font-size: 12px; }
+.mode[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.pick { padding: 14px 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); text-align: center; }
+.figure { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+/* an extra: its picture as big as a mode's, the text beside it, its settings full width below */
+.xfig > div:first-child { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; margin: 2px 0 8px; }
+.xfig .preview { width: 150px; height: 75px; } .xfig .cap { margin: 0; }
+.cap { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; align-items: center; padding: 3px 0; }
+.row label { min-width: 0; } .row .help { display: block; color: var(--muted); font-size: 11.5px; }
+input[type=number], select, textarea { width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--bg); color: var(--fg); font: inherit; }
+input[type=checkbox] { justify-self: start; width: 16px; height: 16px; accent-color: var(--accent); }
+input:invalid { border-color: var(--bad); }
+details { margin-top: 6px; } summary { cursor: pointer; color: var(--accent); }
+textarea { min-height: 180px; font-family: ui-monospace, monospace; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.callout { font-size: 12px; margin-top: 8px; padding: 6px 8px; background: var(--soft); border-radius: 6px; }
+.callout.warn { color: var(--warn); }
+.pipe { margin: 0 0 8px; padding: 7px 9px; border-radius: 6px; background: color-mix(in srgb, var(--bad) 12%, var(--bg)); color: var(--bad); font-size: 12px; }
+.pipe button { margin-left: 6px; padding: 3px 10px; }
+.lastrun { margin: 0 0 8px; padding: 6px 9px; border-radius: 6px; background: var(--soft); font-size: 12px; }
+.lastrun.none { color: var(--muted); }
+h1 .build { font-weight: 400; font-size: 11px; color: var(--muted); }
+.extras-h { margin: 14px 0 8px; font-size: 14px; }
+.scope { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--fg); padding: 4px 12px; font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.scope select { width: auto; min-width: 140px; max-width: 220px; }
+button.small { padding: 3px 8px; font-size: 12px; }
+#scopeNote { margin: 0 0 8px; }
+.row.own { box-shadow: inset 3px 0 0 var(--accent); padding-left: 8px; }
+details.help { margin: 0 0 10px; } details.help > summary { font-weight: 600; margin-bottom: 8px; }
+#tab-tool iframe { display: block; width: 100%; border: 0; border-radius: 8px; background: var(--bg); }
+.mode .tag { float: right; font-size: 10.5px; color: var(--accent); }
+.head { font-size: 12px; margin-top: 6px; padding: 6px 8px; background: var(--soft); border-radius: 6px; }
+.msgs { font-size: 12px; white-space: pre-wrap; color: var(--muted); max-height: 180px; overflow: auto; }
+ol.steps { margin: 4px 0 8px; padding-left: 20px; } ol.steps li { margin: 2px 0; }
+table.mods { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.mods td { border-top: 1px solid var(--border); padding: 4px 4px; vertical-align: top; }
+table.mods code { font-size: 12px; word-break: break-word; }
+table.mods button { font-size: 11px; padding: 2px 6px; }
+.card-h { display: flex; align-items: baseline; gap: 8px; } .card-h .avail { color: var(--muted); font-size: 12px; }
+footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 8px 14px;
+  box-sizing: border-box; height: 49px;  /* the same bar on every tab, the Cut planes tab too */
+  background: var(--bg); border-top: 1px solid var(--border); }
+button.primary { background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent); border-radius: 5px; padding: 6px 14px; font: inherit; cursor: pointer; }
+button.plain { background: none; color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 6px 10px; font: inherit; cursor: pointer; }
+#status, #toolStatus { flex: 1; font-size: 12px; line-height: 1.3; min-width: 0; } #status.bad, #toolStatus.bad { color: var(--bad); }
+#status.ok, #toolStatus.ok { color: var(--ok); }
+/* the Cut planes tab: the same Save bar, its Save and status the tool's */
+#toolSave, #toolStatus, body.tool-open #save, body.tool-open #defaults, body.tool-open #status { display: none; }
+body.tool-open #toolSave { display: inline-block; }
+footer button { height: 32px; box-sizing: border-box; } body.tool-open #toolStatus { display: block; }
+body.tool-open main { padding-bottom: 56px; }
+.preview { width: 100%; max-width: 340px; height: auto; display: block; border-radius: 8px; background: var(--pv-bot); border: 1px solid var(--line2); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin: 6px 0 2px; }
+.sw { display: inline-block; width: 16px; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
+.sw.dash { height: 0; border-radius: 0; border-top: 2px dashed; }
+.g-bg0 { stop-color: var(--pv-top); } .g-bg1 { stop-color: var(--pv-bot); }
+.g-bed0 { stop-color: var(--bed-top); } .g-bed1 { stop-color: var(--bed-bot); }
+.g-sh0 { stop-color: #000; stop-opacity: .26; } .g-sh1 { stop-color: #000; stop-opacity: 0; }
+.g-env0 { stop-color: var(--accent); stop-opacity: .30; } .g-env1 { stop-color: var(--accent); stop-opacity: .07; }
+.pv-part { fill: var(--part-fill); }
+.pv-outline { fill: none; stroke: var(--outline); stroke-width: 1.1; stroke-linejoin: round; }
+.bd { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bd-p { stroke: var(--bead); } .bd-n { stroke: var(--bead-np); } .bd-s { stroke: var(--bead-shell); }
+.hl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hl-p { stroke: var(--bead-hi); } .hl-n { stroke: var(--bead-np-hi); } .hl-s { stroke: var(--bead-shell-hi); }
+.pv-iron { fill: none; stroke: var(--bead-shell); stroke-width: 1.3; stroke-dasharray: 3 2.5; stroke-linecap: round; }
+.pv-cut { fill: none; stroke: var(--warn); stroke-width: 1.8; stroke-dasharray: 6 4; stroke-linecap: round; }
+.pv-bedline { stroke: #fff; stroke-opacity: .35; stroke-width: 1; }
+.pv-sup { fill: none; stroke: var(--bead); stroke-opacity: .7; stroke-width: 1.2; stroke-dasharray: 1.5 2.5; }
+.pill rect { fill: var(--pill-bg); stroke: var(--line); stroke-width: 1; }
+.pill text { fill: var(--fg); font-size: 10px; font-weight: 550; }
+.pv-mark { stroke: var(--fg); stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 2 2.5; fill: none; }
+.pv-arrow { stroke: var(--warn); stroke-width: 2; fill: none; stroke-linecap: round; }
+.pv-arrowhead { fill: var(--warn); }
+.pv-env { stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+.pv-allow { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 1.5 3.5; stroke-linecap: round; fill: none; }
+.pv-arc { fill: none; stroke: var(--fg); stroke-opacity: .55; stroke-width: 1.1; }
+.pv-gantry { stroke: var(--warn); stroke-width: 2.2; stroke-dasharray: 8 4; stroke-linecap: round; }
+.pv-side { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
+.he-sink { fill: var(--sink); stroke: var(--metal-edge); stroke-width: .8; }
+.he-fin { stroke: var(--metal-edge); stroke-width: .9; opacity: .7; }
+.he-metal { fill: var(--sink); stroke: var(--metal-edge); stroke-width: .8; }
+.he-sock { fill: var(--sock); stroke: var(--metal-edge); stroke-width: .8; }
+.he-brass, .he-tip { fill: var(--brass); stroke: var(--metal-edge); stroke-width: .8; }
+svg text { font-family: var(--orca-font, system-ui, sans-serif); }
+.tool-h { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; } .tool-ic { width: 40px; height: 40px; flex: none; }
+.ic-base { fill: var(--bead); } .ic-part { fill: var(--bead-np); } .ic-plane { stroke: var(--warn); stroke-width: 2.4; stroke-dasharray: 4 3; stroke-linecap: round; }
+@media (max-width: 460px) { .figure { grid-template-columns: minmax(0, 1fr); } .row { grid-template-columns: minmax(0, 1fr) 96px; } }
+</style></head>
+<body>
+<main>
+  <h1>Non-planar settings <span class="build" id="build"></span></h1>
+  <p class="sub" id="where"></p>
+  <p class="lastrun" id="lastRun" hidden></p>
+  <div class="pipe" id="pipe" role="alert" hidden>Orca isn't running Non-planar when it slices: it isn't selected in this process preset (Process → Others → Slicing pipeline plugin, shown in Advanced mode). Saving selects it, or: <button type="button" class="primary" id="pipeSelect">Select it</button></div>
+  <div class="scope" id="scopeBar">
+    <div class="seg" role="group" aria-label="Settings for"><button type="button" data-scope="global">Global</button><button type="button" data-scope="object">Object</button></div>
+    <select id="scopeObj" aria-label="Object" hidden></select>
+    <button type="button" class="plain small" id="scopeReset" hidden>Reset to global</button>
+  </div>
+  <p class="note" id="scopeNote" hidden></p>
+  <nav class="tabs" role="tablist" aria-label="Settings">
+    <button role="tab" data-tab="layers" aria-selected="true">Layers</button>
+    <button role="tab" data-tab="head" aria-selected="false">Print head</button>
+    <button role="tab" data-tab="tool" aria-selected="false" id="toolTabBtn">Cut planes</button>
+    <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+  </nav>
+
+  <div class="tab" id="tab-layers" role="tabpanel">
+    <p class="intro">Pick how the layers are shaped. Its settings show up once you pick one.</p>
+    <div class="modes" id="modes" role="group" aria-label="Mode"></div>
+    <div id="modeBox">
+      <p class="cap" id="modeCap"></p>
+      <div id="modeFields"></div><details id="moreBox"><summary>More settings</summary><div id="moreFields"></div></details>
+      <p class="callout" id="modeTip"></p>
+      <p class="note" id="planesNote"></p>
+    </div>
+    <div id="extrasBox" hidden>
+      <h2 class="extras-h">Extras</h2>
+    <section class="box"><div class="card-h"><h2>Curved bottoms</h2><span class="avail">also with Curved tops</span></div>
+      <div class="xfig"><div><svg id="pvBottoms" class="preview" viewBox="0 0 300 150" role="img" aria-label="Curved bottoms"></svg>
+        <p class="cap">The first shells over a gently curved underside on support (a vault, a lid) follow it instead of flat steps.</p></div>
+        <div id="bottomFields"></div></div></section>
+    <section class="box"><div class="card-h"><h2>Waves</h2><span class="avail">top shells and infill also with Curved tops</span></div>
+      <div class="xfig"><div><svg id="pvWaves" class="preview" viewBox="0 0 300 150" role="img" aria-label="Waves"></svg>
+        <p class="cap" id="wavesCap"></p></div>
+        <div id="waveFields"></div></div></section>
+    <section class="box"><div class="card-h"><h2>Catenary bridges</h2><span class="avail">also with Curved tops</span></div>
+      <div class="xfig"><div><svg id="pvBridges" class="preview" viewBox="0 0 300 150" role="img" aria-label="Catenary bridges"></svg>
+        <p class="cap">Bridge lines are laid along the curve they sag into anyway, anchored at both ends; the layer above gets more plastic over the dip.</p></div>
+        <div id="bridgeFields"></div></div></section>
+    </div>
+    <div class="pick" id="pickBox">Off: the plugin changes nothing. Pick a mode above to print non-planar.</div>
+  </div>
+
+  <div class="tab" id="tab-head" role="tabpanel" hidden>
+    <section class="box"><h2>Measure your print head</h2>
+      <p class="intro">With the nozzle touching the bed, hold a straight edge against the nozzle tip. On each side, find the steepest
+        line that still clears the heater block, sock, fan duct and anything else, and read its angle from the bed
+        (90° = flush with the nozzle). Every mode is checked against this shape.</p>
+      <div class="figure"><div><svg id="headX" class="preview" viewBox="0 0 240 150" role="img" aria-label="Front view of the head"></svg><p class="cap">From the front: left (−X) and right (+X)</p></div>
+        <div><svg id="headY" class="preview" viewBox="0 0 240 150" role="img" aria-label="Side view of the head"></svg><p class="cap">From the side: front (−Y) and back (+Y)</p></div></div>
+    </section>
+    <section class="box"><div id="headFields"></div>
+      <details id="sidesBox"><summary>One angle per side</summary><div id="sideFields"></div></details>
+      <div class="head" id="headSummary">Measure with the nozzle on the bed: the steepest line from the tip that clears the head on each side.</div></section>
+  </div>
+
+  <div class="tab" id="tab-tool" role="tabpanel" hidden>
+    <details class="help" id="toolHelp"><summary>Explanation: cut planes and settings for one object</summary>
+    <section class="box"><div class="tool-h"><svg viewBox="0 0 40 40" aria-hidden="true" class="tool-ic"><rect x="11" y="22" width="14" height="13" rx="2" class="ic-base"/>
+        <path d="M13 22l6-14h7l-6 14z" class="ic-part"/><path d="M4 23l32-4" class="ic-plane"/></svg><h2>Cut planes tool</h2></div><p class="intro">Tilted layers where you want them: a plane through the part, and everything above it leans.</p>
+      <div class="figure"><div><svg id="pvPlanes" class="preview" viewBox="0 0 300 170" role="img" aria-label="A cut plane"></svg>
+        <p class="cap">Everything above a plane prints in its own tilted layers, after the part below.</p></div>
+        <div><ol class="steps">
+          <li>Use the tool below (or press <b>Space</b> in the 3D view and run <b>Cut planes</b> for a panel of its own).</li>
+          <li><b>Add plane</b> where the part starts to lean or overhang, or <b>Select face</b> and click the face to cut along.
+            <b>Find leaning branches</b> places planes for you.</li>
+          <li>Place it with <b>Move X</b>, <b>Move Y</b>, <b>Move Z</b>, <b>φ (phi)</b>: tilt left / right, and <b>θ (theta)</b>:
+            tilt towards / away from you. The two tilts never change each other. Or drag it in the panel: blue arrows raise it,
+            the green ring changes φ, the red ring θ, the grey ball slides it.</li>
+          <li><b>Save</b>, then <b>Slice plate</b>. With the mode Off, saving switches it to <b>Tilted layers</b>.</li>
+        </ol></div></div>
+      <p class="note">Each separate piece above a plane is a part with its own build direction (the plane's, flat, its own lean or
+        custom). Planes are stored in the process preset (and so in the project) by object name, and turn with the object
+        about Z; a resized, tipped or mirrored object prints without them, with a warning.</p>
+      <p class="callout">Only cut planes? Pick <b>Tilted layers</b>. Objects with planes print in tilted layers whatever the mode,
+        unless the mode is Off or an <code>np:</code> modifier on the object says otherwise.</p>
+      <p class="note" id="guidePlanes"></p>
+    </section>
+    <section class="box"><h2>Settings for one object</h2>
+      <p class="intro">The easy way: switch <b>Global / Object</b> at the top of this window to <b>Object</b>, pick the object
+        and change what you want, then <b>Save</b>. Only what you change is its own (marked); the rest follows Global, and
+        <b>Reset to global</b> clears it. Settings are kept by object name, so objects that share a name share them.</p>
+      <h3><code>np:</code> modifiers</h3>
+      <p class="intro">For more control (a cut plane or an area), right-click the object → <b>Add modifier</b> → a box, place it with Orca's gizmos, then right-click it →
+        <b>Rename</b> to one of these names. The modifier changes no Orca setting; the plugin reads its name, place and size,
+        and it is saved in your project.</p>
+      <table class="mods" id="mods"></table>
+    </section>
+    </details>
+    <p class="intro" id="toolLoading">Loading the Cut planes tool…</p>
+    <div id="toolHost"></div>
+  </div>
+
+  <div class="tab" id="tab-advanced" role="tabpanel" hidden>
+    <section class="box"><h2>Supports with tilted layers</h2><div id="supportFields"></div></section>
+    <section class="box"><h2>Limits and travel</h2><div id="limitFields"></div></section>
+    <section class="box"><h2>Messages</h2><div class="msgs" id="msgs">No messages yet.</div></section>
+    <section class="box"><h2>All settings as JSON</h2>
+      <p class="note">For copying settings between computers, or for anything the form doesn't show.</p>
+      <textarea id="raw" spellcheck="false" aria-label="All settings as JSON"></textarea>
+      <button class="plain" id="applyRaw">Apply JSON</button></section>
+  </div>
+</main>
+<footer><button class="primary" id="save">Save</button><button class="primary" id="toolSave" disabled>Save</button><button class="plain" id="defaults">Restore defaults</button><span id="status" role="status"></span><span id="toolStatus" role="status"></span></footer>
+<script id="boot" type="application/json">__BOOT__</script>
+<script>
+(function () {
+  "use strict";
+  var boot = JSON.parse(document.getElementById("boot").textContent || "{}");
+  var cfg = boot.config || {}, defaults = boot.defaults || {}, host = window.orca || {};
+  var MODES = [
+    ["off", "Off", "No changes."],
+    ["curved_tops", "Curved tops", "Top shells follow sloped and curved tops."],
+    ["tilted", "Tilted layers", "Overhangs: cut planes, or the whole part tilts."],
+    ["conical", "Conical", "Cone layers for mushrooms and domes."],
+    ["conformal", "Conformal", "Layers morph into the top surface."],
+    ["planar", "Flat + extras", "Flat layers; waves, bottoms, bridges."]];
+  var CAPS = {
+    curved_tops: "Flat layers up to the top, then shells that follow sloped and curved tops (up to the steepest slope). Good for domes, gentle slopes, lids.",
+    tilted: "Above a cut plane the layers lean with the part, so overhangs print without support. Place planes with the Cut planes tool (the Cut planes tab).",
+    conical: "Layers are cones: outward for mushrooms and flared rims, inward for a dome closing over a cavity.",
+    conformal: "Layers morph from flat at the bottom into the shape of the top, so every layer follows it a little more.",
+    planar: "Orca's flat layers, with the extras below: curved bottoms, waves, catenary bridges."};
+  var TIPS = {
+    curved_tops: "Curved tops leave the rest of the part as Orca slices it. The steepest slope your head clears is on the Print head tab.",
+    tilted: "Tilted layers come out thicker than your layer height (stock Orca only makes layers up to the part's real height): the plugin tells you which layer height to set.",
+    conical: "Conical layers come out thicker towards the edge; the plugin tells you which layer height to set.",
+    conformal: "Steeper than the steepest layer slope the layers can't follow the top and it ends in steps (the plugin says so); Finish with curved top shells lays shells over the real top there.",
+    planar: "Turn on the extras you want below. Those on curved bottoms, top-shell and infill waves and bridges also work with Curved tops."};
+  // [key, label, kind, help, min, max, step, options]
+  var F = {
+    curved_tops: [["curved_tops.shells", "Curved shells", "int", "How many shells follow the top. They are the top of Orca's top skin there: with fewer shells than Top shell layers the rest stays solid under them.", 1, 8, 1],
+      ["curved_tops.max_angle", "Steepest slope (°)", "num", "Steeper tops stay flat (Orca's steps).", 1, 80, 1]],
+    curved_tops_more: [["curved_tops.min_angle", "Flattest slope (°)", "num", "Flatter tops stay as Orca prints them.", 0, 30, 0.5], ["curved_tops.min_area", "Smallest area (mm²)", "num", "", 0, 10000, 1],
+      ["curved_tops.top_pattern", "Top pattern", "sel", "auto: a spiral on round tops, else lines.", 0, 0, 0, ["auto", "lines", "concentric", "spiral"]], ["curved_tops.fill_angle", "Fill angle (°)", "num", "", 0, 180, 1],
+      ["curved_tops.perimeters", "Shell perimeters", "int", "", 0, 5, 1], ["curved_tops.line_width", "Line width (mm)", "num", "0: Orca's top surface width.", 0, 2, 0.01],
+      ["curved_tops.speed", "Speed (mm/s)", "num", "0: Orca's top surface speed.", 0, 500, 1], ["curved_tops.top_flow", "Top shell flow", "num", "", 0.5, 1.5, 0.01],
+      ["curved_tops.ironing", "Ironing", "bool", "A low-flow pass over the curved top."], ["curved_tops.slope_lift", "Tip lift on slopes", "bool", "Lifts the top shell so the flat nozzle face doesn't gouge it."],
+      ["curved_tops.continuous", "Join fill lines", "bool", ""], ["curved_tops.resolution", "Grid (mm)", "num", "", 0.1, 1, 0.05]],
+    tilted: [["slant.angle", "Tilt without planes (°)", "num", "When the part has no cut planes and no leaning branches, the whole part tilts.", 0, 80, 1],
+      ["slant.direction", "Tilt towards (°)", "num", "0 = right (+X), 90 = back (+Y): where the overhang leans.", -360, 360, 1]],
+    tilted_more: [["slant.start_height", "Tilt starts at (mm)", "num", "", 0, 500, 0.1], ["segments.auto", "Find leaning branches", "bool", "Automatic cut planes when the part has none."],
+      ["segments.min_lean", "Smallest lean (°)", "num", "", 0, 80, 1], ["segments.max_tilt", "Steepest automatic cut (°)", "num", "", 0, 80, 1],
+      ["segments.max_thickness_ratio", "Thickest layer (× height)", "num", "Past this the plugin says which layer height to set.", 1.05, 4, 0.05]],
+    conical: [["conical.angle", "Cone angle (°)", "num", "", 1, 60, 1], ["conical.outward", "Outward (mushroom)", "bool", "Off: inward (a dome closing over a cavity)."]],
+    conical_more: [["conical.start_height", "Cone starts at (mm)", "num", "", 0, 500, 0.1], ["conical.max_thickness_ratio", "Thickest layer (× height)", "num", "", 1.05, 4, 0.05]],
+    conformal: [["conformal.max_angle", "Steepest layer slope (°)", "num", "Up to what your head clears (Print head tab).", 1, 80, 1],
+      ["conformal.top_shells", "Finish with curved top shells", "int", "0: off. The top layers become curved shells over the real top (as Curved tops), so it is one continuous surface even where it is steeper than the layers may lean.", 0, 6, 1]],
+    conformal_more: [["conformal.max_thickness_ratio", "Thickest layer (× height)", "num", "", 1.05, 4, 0.05], ["conformal.min_thickness_ratio", "Thinnest layer (× height)", "num", "", 0.1, 0.95, 0.05],
+      ["conformal.top_max_angle", "Steepest top shell (°)", "num", "0: the Curved tops setting. Shells follow the real top: keep it within what your head clears.", 0, 80, 1]],
+    planar: [], planar_more: [], off: [], off_more: [],
+    head: [["clearance.all", "Clearance angle (°)", "num", "One angle for every side, measured up from the bed.", 1, 90, 0.5],
+      ["head_check", "Head check", "sel", "Warn: slice as set and say where the head may touch. Avoid: keep those areas flat.", 0, 0, 0, ["warn", "avoid", "off"]],
+      ["clearance.envelope_radius", "Envelope radius (mm)", "num", "Nothing on the head is further than this from the tip. 0: no check.", 0, 200, 1],
+      ["clearance.gantry_height", "Gantry height (mm)", "num", "From the tip to the gantry above it. 0: not measured.", 0, 200, 0.5],
+      ["clearance.nozzle_height", "Nozzle length (mm)", "num", "Below the heater block; the sloped sides start there.", 0, 20, 0.1]],
+    sides: [["clearance.angle_xpos", "Right (+X)", "num", "", 1, 90, 0.5], ["clearance.angle_xneg", "Left (−X)", "num", "", 1, 90, 0.5],
+      ["clearance.angle_ypos", "Back (+Y)", "num", "", 1, 90, 0.5], ["clearance.angle_yneg", "Front (−Y)", "num", "", 1, 90, 0.5]],
+    supports: [["supports.real_shape", "Plan on the real shape", "bool", "Orca supports only real overhangs, not a cut plane's gap."],
+      ["supports.interleave", "Flat supports between the layers", "bool", "Cut planes: normal and tree supports as Orca plans them without the planes, printed flat; each piece goes in just before the tilted layers reach it."],
+      ["supports.reslice", "Re-slice tree supports", "bool", "When the one above is off: trees printed in the tilted layers above a plane."],
+      ["supports.columns", "Columns under floating support", "bool", ""], ["supports.flat", "Flat supports", "bool", "Taller than a tilted part beside them while it prints: check the head clears them."]],
+    bottoms: [["curved_bottoms.shells", "Curved bottom shells", "sel", "Automatic: wherever support holds a curved underside.", 0, 0, 0, [["0", "Off"], ["-1", "Automatic"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]]],
+      ["curved_bottoms.max_angle", "Steepest underside (°)", "num", "Steeper undersides keep Orca's bottom layers.", 1, 30, 1],
+      ["curved_bottoms.min_area", "Smallest area (mm²)", "num", "", 0, 100000, 1]],
+    waves: [["waves.mode", "Where", "sel", "", 0, 0, 0, [["off", "Off"], ["top", "Top shells"], ["infill", "Sparse infill"], ["whole", "Whole object"]]],
+      ["waves.pattern", "Pattern", "sel", "", 0, 0, 0, [["waves", "Waves"], ["ripple", "Ripple"], ["crosshatch", "Crosshatch"]]],
+      ["waves.amplitude", "Height (mm)", "num", "Peak height. On top shells and infill at most half a layer.", 0.05, 5, 0.05],
+      ["waves.wavelength", "Wavelength (mm)", "num", "Crest to crest.", 1, 500, 1],
+      ["waves.direction", "Direction (°)", "num", "The way the waves travel, seen from above (0 = +X).", -360, 360, 5],
+      ["waves.start_height", "Flat base (mm)", "num", "Whole object: layers below this stay flat.", 0, 2000, 0.5],
+      ["waves.max_thickness_ratio", "Thickest layer (× height)", "num", "Whole object.", 1.1, 3, 0.1]],
+    bridges: [["bridges.enabled", "Catenary bridges", "bool", ""],
+      ["bridges.sag_ratio", "Sag (× span)", "num", "The dip in the middle as a share of the span: 0.0125 is 1 mm over 80 mm.", 0, 0.05, 0.0025],
+      ["bridges.min_span", "Shortest bridge (mm)", "num", "", 1, 1000, 1],
+      ["bridges.max_sag_layers", "Deepest dip (layers)", "num", "", 0.1, 5, 0.1]],
+    limits: [["max_tilt", "Warn above tilt (°)", "num", "0: no warning.", 0, 89, 1], ["max_print_height", "Max print height (mm)", "num", "0: the printer's height.", 0, 2000, 1],
+      ["travel_lift", "Travel lift (mm)", "num", "", 0, 10, 0.1], ["max_segment", "Move length (mm)", "num", "", 0.1, 5, 0.05]]
+  };
+  var MODS = [["np:off", "No non-planar processing for this object."], ["np:curved_tops shells=4 max_angle=30", "Curved tops, with its own settings."],
+    ["np:tilted angle=20 dir=90", "Tilted layers: 20° towards the back."], ["np:conical angle=15 inward", "Conical layers, inward."],
+    ["np:conformal max_angle=20", "Conformal layers."], ["np:planar", "Flat layers (with the extras)."],
+    ["np:cut", "A cut plane: a thin box whose thinnest side is the plane's normal; its shadow bounds the cut."],
+    ["np:block", "No curved tops inside the box's shadow."], ["np:enforce", "Curved tops only inside the box's shadow."]];
+  function $(id) { return document.getElementById(id); }
+  // Global / Object: "" edits the global settings, a name edits that object's own (what differs from global)
+  var scope = "", plate = (boot.plate || []).slice(), pendingObj = {}, resetObj = {};
+  var GLOBAL_ONLY = ["clearance", "head_check", "max_print_height", "travel_lift", "max_segment", "cut_planes", "objects"];
+  function own() { return scope ? (((cfg.objects || {})[scope]) || {}) : {}; }
+  function view() { return scope ? merge(cfg, own()) : cfg; }  // what the fields show
+  function dig(o, path) { return path.split(".").reduce(function (x, k) { return x == null ? undefined : x[k]; }, o); }
+  function isOwn(path) { return !!scope && dig(own(), path) !== undefined; }
+  function get(path) {
+    if (path === "clearance.all") { var c = cfg.clearance || {}; return c.angle_xpos; }
+    return dig(view(), path);
+  }
+  // Save sends only what changed: the Cut planes tool may have stored planes (and switched Off to Tilted)
+  // since this page opened, and a whole copy would undo that
+  var DOCKED = !boot.dialog, pending = {}, stale = false, rawPending = null;
+  function put(o, path, v) {
+    var ks = path.split(".");
+    for (var i = 0; i < ks.length - 1; i++) { if (typeof o[ks[i]] !== "object" || o[ks[i]] === null) o[ks[i]] = {}; o = o[ks[i]]; }
+    o[ks[ks.length - 1]] = v;
+  }
+  function set(path, v) {
+    if (path === "clearance.all") { ["xpos", "xneg", "ypos", "yneg"].forEach(function (s) { set("clearance.angle_" + s, v); }); syncInputs(); return; }
+    if (scope && GLOBAL_ONLY.indexOf(path.split(".")[0]) < 0) {  // this object only
+      if (typeof cfg.objects !== "object" || cfg.objects === null) cfg.objects = {};
+      if (typeof cfg.objects[scope] !== "object" || cfg.objects[scope] === null) cfg.objects[scope] = {};
+      put(cfg.objects[scope], path, v);
+      (pendingObj[scope] = pendingObj[scope] || {})[path] = v;
+      return;
+    }
+    put(cfg, path, v);
+    pending[path] = v;
+  }
+  function syncInputs() {  // the inputs show the settings (not the one being typed in: it would lose the cursor)
+    document.querySelectorAll("[data-key]").forEach(function (inp) {
+      if (inp === document.activeElement) return;
+      var v = get(inp.getAttribute("data-key"));
+      if (inp.type === "checkbox") inp.checked = !!v; else if (v != null) inp.value = String(v);
+    });
+  }
+  function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  function field(f) {
+    var key = f[0], kind = f[2], id = "f_" + key.replace(/\./g, "_"), v = get(key), input;
+    var row = document.createElement("div"); row.className = "row";
+    var lab = document.createElement("label"); lab.htmlFor = id; lab.textContent = f[1];
+    if (f[3]) { var h = document.createElement("span"); h.className = "help"; h.textContent = f[3]; lab.appendChild(h); }
+    if (kind === "bool") { input = document.createElement("input"); input.type = "checkbox"; input.checked = !!v;
+      input.onchange = function () { set(key, input.checked); changed(); }; }
+    else if (kind === "sel") { input = document.createElement("select");
+      f[7].forEach(function (o) { var op = document.createElement("option"); var val = Array.isArray(o) ? o[0] : o;
+        op.value = val; op.textContent = Array.isArray(o) ? o[1] : o; input.appendChild(op); });
+      input.value = v == null ? (Array.isArray(f[7][0]) ? f[7][0][0] : f[7][0]) : String(v);
+      input.onchange = function () { var val = input.value; set(key, /^-?\d+$/.test(val) && typeof get(key) !== "string" ? parseInt(val, 10) : val); changed(); }; }
+    else { input = document.createElement("input"); input.type = "number"; input.min = f[4]; input.max = f[5]; input.step = f[6];
+      input.value = v == null ? "" : v; input.oninput = function () {
+        if (input.value === "" || !input.checkValidity()) { status("Check " + f[1].toLowerCase() + ": " + f[4] + " to " + f[5], "bad"); return; }
+        set(key, kind === "int" ? parseInt(input.value, 10) : parseFloat(input.value)); status(""); changed(); }; }
+    input.id = id; input.setAttribute("data-key", key); row.appendChild(lab); row.appendChild(input);
+    if (isOwn(key)) { row.classList.add("own"); row.title = "Set for this object only"; }
+    return row;
+  }
+  function fill(id, list) { var el = $(id); el.textContent = ""; (list || []).forEach(function (f) { el.appendChild(field(f)); }); }
+
+
+  // ---------------------------------------------------------- pictures (from the old settings page)
+  function clone(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function merge(a, b) {
+    var out = clone(a) || {};
+    Object.keys(b || {}).forEach(function (k) {
+      if (b[k] === undefined) return;
+      if (isObj(b[k]) && isObj(out[k])) out[k] = merge(out[k], b[k]); else out[k] = clone(b[k]);
+    });
+    return out;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rad(d) { return d * Math.PI / 180; }
+  function deg(r) { return r * 180 / Math.PI; }
+  function n(v, d) { var x = Number(v); return isFinite(x) ? x : d; }
+  function fmt(x, digits) { var p = Math.pow(10, digits == null ? 1 : digits); return String(Math.round(x * p) / p); }
+  var DEG = "°", DEFAULTS = defaults;
+  function linspace(a, b, k) { var o = []; for (var i = 0; i <= k; i++) o.push(a + (b - a) * i / k); return o; }
+  function rampFor(gmax, gmin, rmax, rmin) {
+    var need = 0;
+    if (gmax > 0) need = Math.max(need, gmax / (1 - 1 / Math.max(rmax, 1.05)));
+    if (gmin < 0) need = Math.max(need, -gmin / (1 / clamp(rmin, 0.05, 0.95) - 1));
+    return need * 1.01;
+  }
+  function rampedZ(c, g, start, ramp) {  // z with z - s(z) g = c; s ramps 0..1 over [start, start + ramp]
+    if (c <= start) return c;
+    if (ramp > 0 && g < ramp) { var z = (c - start * g / ramp) / (1 - g / ramp); if (z <= start + ramp) return z; }
+    return c + g;
+  }
+  function runs(xs, ok) {  // contiguous runs where ok(i)
+    var out = [], cur = null;
+    for (var i = 0; i < xs.length; i++) { if (ok(i)) { if (!cur) cur = []; cur.push(i); } else if (cur) { out.push(cur); cur = null; } }
+    if (cur) out.push(cur);
+    return out;
+  }
+  function fieldLayers(xs, g, start, ramp, z1, L) {
+    var out = [];
+    for (var c = L; c < z1 + 40; c += L) {
+      var pts = xs.map(function (x, i) { return [x, rampedZ(c, g[i], start, ramp)]; });
+      if (pts.every(function (p) { return p[1] > z1 + 1; })) break;
+      out.push({pts: pts, cls: c > start + 1e-9 ? "pv-np" : "pv-planar"});
+    }
+    return out;
+  }
+  function flatLayers(x0, x1, z1, L) { var o = []; for (var z = L; z < z1; z += L) o.push({pts: [[x0, z], [x1, z]], cls: "pv-planar"}); return o; }
+  function dome(R, base, cap) { return function (x) { var u = x / R; return Math.abs(u) >= 1 ? base : base + cap * Math.sqrt(1 - u * u); }; }
+  function domeShape(R, base, cap, k) {
+    var f = dome(R, base, cap), pts = [[-R, 0]];
+    linspace(-R, R, k).forEach(function (x) { pts.push([x, f(x)]); });
+    pts.push([R, 0]);
+    return pts;
+  }
+  function slopeDeg(f, x) { var h = 0.05; return deg(Math.atan(Math.abs(f(x + h) - f(x - h)) / (2 * h))); }
+  function waveDz(cfg, x, L, exaggerate) {
+    var w = cfg.waves || {}, k = 2 * Math.PI / Math.max(n(w.wavelength, 30), 1), u;
+    if (w.pattern === "ripple") u = Math.sin(k * Math.abs(x));
+    else if (w.pattern === "crosshatch") u = 0.5 * (Math.sin(k * x) + Math.sin(k * 0.6 * x + 1));
+    else u = Math.sin(k * x);
+    return u * Math.min(n(w.amplitude, 0.4) * exaggerate, 0.5 * L);
+  }
+
+  var LS = 1;  // layer spacing scale (coarser beads for the small mode pictures)
+  function scene(mode, cfg, mini) {
+    LS = mini ? 1.9 : 1;
+    try { return sceneOf(mode, cfg); } finally { LS = 1; }
+  }
+  function sceneOf(mode, cfg) {
+    cfg = merge(DEFAULTS, cfg || {});
+    var wm = (cfg.waves || {}).mode;
+    if (mode === "curved_tops" && wm === "whole") return wavesScene(cfg, true);
+    if (mode === "planar" && wm === "whole") return wavesScene(cfg, true);
+    if (mode === "curved_tops") return curvedScene(cfg);
+    if (mode === "conformal") return conformalScene(cfg);
+    if (mode === "slant" || mode === "tilted") return slantScene(cfg);
+    if (mode === "conical") return conicalScene(cfg);
+    if (mode === "segments") return segmentsScene(cfg);
+    return planarScene(cfg, mode === "off");
+  }
+  function curvedScene(cfg) {
+    var c = cfg.curved_tops, R = 26, f = dome(R, 4, 13), L = 0.9 * LS, N = clamp(Math.round(n(c.shells, 3)), 1, 8), a = n(c.max_angle, 25);
+    var xs = linspace(-R + 0.01, R - 0.01, 240), curved = xs.map(function (x) { return slopeDeg(f, x) <= a; });
+    var layers = [], marks = [], topWave = (cfg.waves || {}).mode === "top";
+    for (var z = L; z < 17.5; z += L) {
+      runs(xs, function (i) { return z < f(xs[i]) - (curved[i] ? N * L : 0) - 1e-6; }).forEach(function (r) {
+        layers.push({pts: [[xs[r[0]] - 0.15, z], [xs[r[r.length - 1]] + 0.15, z]], cls: "pv-planar"});
+      });
+    }
+    runs(xs, function (i) { return curved[i]; }).forEach(function (r) {
+      for (var k = 0; k < N; k++) layers.push({pts: r.map(function (i) { return [xs[i], f(xs[i]) - (k + 0.5) * L + (k === 0 && topWave ? waveDz(cfg, xs[i], L, 4) : 0)]; }), cls: "pv-shell"});
+      if (c.ironing) layers.push({pts: r.map(function (i) { return [xs[i], f(xs[i]) + 0.35]; }), cls: "pv-iron", unclipped: true});
+      var xb = xs[r[r.length - 1]];
+      if (xb < R - 0.5) marks.push({line: [[xb, f(xb) + 1], [xb, f(xb) + 4.5]], cls: "pv-mark"}, {text: fmt(a, 0) + DEG, x: xb + 0.6, z: f(xb) + 3.6, anchor: "start"});
+    });
+    var leg = [["pv-planar", "planar layers"], ["pv-shell", "curved shells"]];
+    if (c.ironing) leg.push(["pv-iron", "ironing"]);
+    return {L: L, bounds: [-30, 30, 0, 19], shape: domeShape(R, 4, 13, 120), layers: layers, marks: marks, legend: leg,
+      note: "Layers drawn thicker than real. Beyond " + fmt(a, 0) + DEG + " the top stays planar (stair steps)."};
+  }
+  function conformalScene(cfg) {
+    var p = cfg.conformal, R = 28, f = dome(R, 3, 8), xs = linspace(-R + 0.01, R - 0.01, 200), L = 0.75 * LS;
+    var ta = Math.tan(rad(n(p.max_angle, 25))), dx = xs[1] - xs[0];
+    var G = xs.map(function (x) { return f(x) - 3; });
+    for (var it = 0; it < 2; it++) {  // lower Lipschitz envelope (slope limit)
+      for (var i = 1; i < G.length; i++) G[i] = Math.min(G[i], G[i - 1] + ta * dx);
+      for (i = G.length - 2; i >= 0; i--) G[i] = Math.min(G[i], G[i + 1] + ta * dx);
+    }
+    var rmax = n(p.max_thickness_ratio, 1.6), rmin = n(p.min_thickness_ratio, 0.5);
+    var A = 1 - 1 / Math.max(rmax, 1.05), B = 1 / clamp(rmin, 0.05, 0.95) - 1, gmax = Math.max.apply(null, G), c0 = gmax * B / (A + B);
+    var g = G.map(function (v) { return v - c0; });
+    var ramp = rampFor(Math.max.apply(null, g), Math.min.apply(null, g), rmax, rmin);
+    var sh = p.start_height, start = sh == null || sh === "" ? Math.max(1, 3 - ramp) : n(sh, 1);
+    return {L: L, bounds: [-31, 31, 0, 12], shape: domeShape(R, 3, 8, 120), layers: fieldLayers(xs, g, start, ramp, 11.5, L),
+      marks: [{line: [[-31, start], [-R - 0.4, start]], cls: "pv-mark"}, {text: "start", x: -31, z: start + 0.5, anchor: "start"}],
+      legend: [["pv-planar", "flat layers"], ["pv-np", "conformal layers"]], note: "Layers drawn thicker than real."};
+  }
+  function slantScene(cfg) {
+    var p = cfg.slant, lean = Math.tan(rad(35)), x0 = -14, x1 = 4, zb = 3, zt = 24;
+    var shape = [[x0, 0], [x1, 0], [x1, zb], [x1 + (zt - zb) * lean, zt], [x0 + (zt - zb) * lean, zt], [x0, zb]];
+    var dmax = x1 + (zt - zb) * lean, xs = linspace(x0 - 1, dmax + 1, 160), ta = Math.tan(rad(n(p.angle, 15)));
+    var g = xs.map(function (x) { return Math.max(0, dmax - x) * ta; });
+    var ramp = rampFor((dmax - x0) * ta, 0, n(p.max_thickness_ratio, 1.6), 0.5), start = n(p.start_height, 2);
+    return {L: 0.95 * LS, bounds: [x0 - 2, dmax + 2, 0, zt + 1], shape: shape, layers: fieldLayers(xs, g, start, ramp, zt, 0.95 * LS),
+      marks: [{line: [[x1 + 2, 9], [x1 + 8, 9]], cls: "pv-arrow", arrow: true}, {text: "overhang", x: x1 + 8.5, z: 8.6, anchor: "start"},
+        {line: [[x0 - 2, start], [x0, start]], cls: "pv-mark"}, {text: "start", x: x0 - 2, z: start + 0.6, anchor: "start"}],
+      legend: [["pv-planar", "flat layers"], ["pv-np", "tilted layers"]],
+      note: "Section along " + fmt(n(p.direction, 0), 0) + DEG + ". The morph into the full tilt takes " + fmt(ramp, 0) + " mm on a part this wide."};
+  }
+  function conicalScene(cfg) {
+    var p = cfg.conical, out = p.outward !== false, ta = Math.tan(rad(n(p.angle, 20))), shape, rmax, g, xs;
+    if (out) {
+      var stem = 6, cap0 = 9, rcap = 16, cap1 = cap0 + (rcap - stem), top = cap1 + 4;
+      shape = [[-stem, 0], [stem, 0], [stem, cap0], [rcap, cap1], [rcap, top], [-rcap, top], [-rcap, cap1], [-stem, cap0]];
+      rmax = rcap; xs = linspace(-rmax - 1, rmax + 1, 160);
+      g = xs.map(function (x) { return Math.max(0, rmax - Math.abs(x)) * ta; });
+      var zt = top;
+    } else {
+      var r0 = 16, z0 = 8, neck = 5, z1 = z0 + (r0 - neck);
+      shape = [[-r0, 0], [r0, 0], [r0, z0], [neck, z1], [neck, z1 + 5], [-neck, z1 + 5], [-neck, z1], [-r0, z0]];
+      rmax = r0; xs = linspace(-rmax - 1, rmax + 1, 160); zt = z1 + 5;
+      g = xs.map(function (x) { return Math.min(Math.abs(x), rmax) * ta; });
+    }
+    var ramp = rampFor(rmax * ta, 0, n(p.max_thickness_ratio, 1.6), 0.5), start = n(p.start_height, 1);
+    return {L: 0.85 * LS, bounds: [-rmax - 2, rmax + 2, 0, zt + 1], shape: shape, layers: fieldLayers(xs, g, start, ramp, zt, 0.85 * LS), marks: [],
+      legend: [["pv-planar", "flat layers"], ["pv-np", out ? "tent-shaped layers" : "funnel-shaped layers"]], note: "Section through the centre."};
+  }
+  function segmentsScene(cfg) {
+    var s = cfg.segments, lean = 25, tl = Math.tan(rad(lean)), zc = 9, zt = 28, w = 6;
+    var tilt = Math.min(lean, n(s.max_tilt, 40)), gmt = n(cfg.max_tilt, 0); if (gmt > 0) tilt = Math.min(tilt, gmt);
+    var shape = [[-w, 0], [w, 0], [w, zc], [w + (zt - zc) * tl, zt], [-w + (zt - zc) * tl, zt], [-w, zc]];
+    var t = rad(tilt), sn = Math.sin(t), cs = Math.cos(t), L = 0.9 * LS, layers = [];
+    var cutZ = function (x) { return zc - x * Math.tan(t); };
+    var below = [[-40, -5], [40, -5], [40, cutZ(40)], [-40, cutZ(-40)]], above = [[-40, 60], [40, 60], [40, cutZ(40)], [-40, cutZ(-40)]];
+    for (var z = L; z < zt; z += L) layers.push({pts: [[-12, z], [30, z]], cls: "pv-planar", clip: below});
+    for (var k = 0.5; k < 40; k++) {
+      var d = k * L;  // planes n.(p - o) = d, o = (0, zc)
+      layers.push({pts: [[-12, zc + (d - (-12) * sn) / cs], [30, zc + (d - 30 * sn) / cs]], cls: "pv-np", clip: above});
+    }
+    var auto = s.auto !== false;
+    return {L: L, bounds: [-9, 22, 0, zt + 1], shape: shape, layers: layers,
+      marks: [{line: [[-9, cutZ(-9)], [12, cutZ(12)]], cls: "pv-cut"}, {text: "cut plane", x: -8.5, z: cutZ(-8.5) + 1.2, anchor: "start"},
+        {text: fmt(tilt, 0) + DEG, x: 13, z: cutZ(12) - 0.4, anchor: "start"}],
+      legend: [["pv-planar", "printed first"], ["pv-np", "tilted segment"], ["pv-cut", "cut plane"]],
+      note: "Leaning branch, " + lean + DEG + (tilt < lean ? "; the cut is limited to " + fmt(tilt, 0) + DEG + "." : ".")};
+  }
+  function planarScene(cfg, off) {
+    var w = cfg.waves || {}, L = 0.9 * LS, layers = [], top = 12, xs = linspace(-24, 24, 200);
+    for (var z = L; z < top; z += L) {
+      var isTop = z > top - 2.2 * L, isInfill = !isTop && z > 2.2 * L;
+      if (!off && w.mode === "top" && isTop) layers.push({pts: xs.map(function (x) { return [x, z + waveDz(cfg, x, L, 4)]; }), cls: "pv-np"});
+      else if (!off && w.mode === "infill" && isInfill) layers.push({pts: xs.map(function (x) { return [x, z + 0.5 * (waveDz(cfg, x, L, 4) + Math.min(n(w.amplitude, 0.4) * 4, 0.5 * L))]; }), cls: "pv-np"});
+      else layers.push({pts: [[-24, z], [24, z]], cls: "pv-planar"});
+    }
+    var wavy = !off && (w.mode === "top" || w.mode === "infill");
+    return {L: L, bounds: [-26, 26, 0, top + 1], shape: [[-24, 0], [24, 0], [24, top], [-24, top]], layers: layers, marks: [],
+      legend: wavy ? [["pv-planar", "flat layers"], ["pv-np", "wavy " + (w.mode === "top" ? "top shells" : "infill")]] : [["pv-planar", "flat layers"]],
+      note: off ? "Orca's normal layers." : (wavy ? "Wave height exaggerated." : "Flat layers. Turn on extras in the Extras tab.")};
+  }
+  function wavesScene(cfg, whole) {
+    var w = cfg.waves || {}, L = 0.8 * LS, xs = linspace(-28, 28, 220), top = 12, ex = L / 0.2;
+    var A = n(w.amplitude, 0.4);
+    var g = xs.map(function (x) { return (A + waveDz({waves: merge(w, {amplitude: A})}, x, 1e9, 1)) * ex * 0.25; });
+    var ramp = rampFor(Math.max.apply(null, g), 0, n(w.max_thickness_ratio, 1.6), 0.5), start = n(w.start_height, 1);
+    return {L: L, bounds: [-30, 30, 0, top + 2], shape: [[-28, 0], [28, 0], [28, top], [-28, top]], layers: fieldLayers(xs, g, start, ramp, top, L), marks: [],
+      legend: [["pv-planar", "flat base"], ["pv-np", "wavy layers"]], note: "Whole-object waves. Height exaggerated."};
+  }
+  function bottomsScene(cfg) {
+    var b = cfg.curved_bottoms, nb = n(b.shells, 0), a = n(b.max_angle, 10), L = 0.85 * LS, layers = [], marks = [];
+    var shells = nb < 0 ? 2 : nb, auto = nb < 0, B = function (x) { return 4.2 + 2.6 * (1 - (x / 17) * (x / 17)); };
+    var xs = linspace(-16.99, 16.99, 160), curved = xs.map(function (x) { return shells > 0 && slopeDeg(B, x) <= (auto ? 10 : a); });
+    var shape = [[-21, 0], [-17, 0]];
+    linspace(-17, 17, 60).forEach(function (x) { shape.push([x, B(x)]); });
+    shape.push([17, 0], [21, 0], [21, 13], [-21, 13]);
+    for (var z = L; z < 13; z += L) {
+      runs(xs, function (i) { return z > B(xs[i]) + (curved[i] ? shells * L : 0) - 1e-6; }).forEach(function (r) {
+        layers.push({pts: [[xs[r[0]] - 0.12, z], [xs[r[r.length - 1]] + 0.12, z]], cls: "pv-planar"});
+      });
+      layers.push({pts: [[-22, z], [-16.9, z]], cls: "pv-planar"}, {pts: [[16.9, z], [22, z]], cls: "pv-planar"});
+    }
+    runs(xs, function (i) { return curved[i]; }).forEach(function (r) {
+      for (var k = 0; k < shells; k++) layers.push({pts: r.map(function (i) { return [xs[i], B(xs[i]) + (k + 0.5) * L]; }), cls: "pv-shell"});
+    });
+    var sup = [];
+    for (var x = -15.5; x <= 15.6; x += 1.5) sup.push({line: [[x, 0], [x, B(x) - 0.35]], cls: "pv-sup"});
+    return {L: L, bounds: [-23, 23, 0, 14], shape: shape, layers: layers, marks: sup, legend: [], note: ""};
+  }
+  function bridgeScene(cfg) {
+    var b = cfg.bridges, on = !!b.enabled, sag = Math.min(n(b.sag_ratio, 0.0125) * 32 * 3, 2.2), L = 0.9 * LS, layers = [];
+    var shape = [[-22, 0], [-16, 0], [-16, 8], [16, 8], [16, 0], [22, 0], [22, 12], [-22, 12]];
+    var xs = linspace(-16, 16, 80), dip = function (x) { return on ? -sag * (1 - (x / 16) * (x / 16)) : 0; };
+    for (var z = L; z < 8; z += L) layers.push({pts: [[-23, z], [-15.9, z]], cls: "pv-planar"}, {pts: [[15.9, z], [23, z]], cls: "pv-planar"});
+    layers.push({pts: xs.map(function (x) { return [x, 8 + 0.5 * L + dip(x)]; }), cls: on ? "pv-shell" : "pv-planar", unclipped: true});
+    for (z = 8 + 1.5 * L; z < 12; z += L) layers.push({pts: [[-23, z], [23, z]], cls: "pv-planar"});
+    return {L: L, bounds: [-24, 24, 0, 13], shape: shape, layers: layers, marks: [], legend: [], note: ""};
+  }
+
+  var uid = 0;
+  var BEAD = {"pv-planar": "p", "pv-np": "n", "pv-shell": "s"};
+  function pill(x, y, text, anchor) {
+    var w = String(text).length * 5.6 + 12, x0 = anchor === "start" ? x - 4 : anchor === "end" ? x - w + 4 : x - w / 2;
+    return '<g class="pill"><rect x="' + x0.toFixed(1) + '" y="' + (y - 11).toFixed(1) + '" width="' + w.toFixed(1) + '" height="15" rx="7.5"/>' +
+      '<text x="' + (x0 + w / 2).toFixed(1) + '" y="' + (y + 0.5).toFixed(1) + '" text-anchor="middle">' + esc(text) + "</text></g>";
+  }
+  function gradients(id) {
+    return '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-bg0"/><stop offset="1" class="g-bg1"/></linearGradient>' +
+      '<linearGradient id="' + id + 'bed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-bed0"/><stop offset="1" class="g-bed1"/></linearGradient>' +
+      '<radialGradient id="' + id + 'sh"><stop offset="0" class="g-sh0"/><stop offset="1" class="g-sh1"/></radialGradient>' +
+      '<linearGradient id="' + id + 'env" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-env0"/><stop offset="1" class="g-env1"/></linearGradient>';
+  }
+  function sceneSvg(sc, W, H, mini) {
+    var b = sc.bounds, pad = mini ? 4 : 14, bot = mini ? 7 : 20;
+    var s = Math.min((W - 2 * pad) / (b[1] - b[0]), (H - pad - bot) / (b[3] - b[2]));
+    var ox = (W - s * (b[1] - b[0])) / 2 - b[0] * s, oz = H - bot + b[2] * s;
+    function m(p) { return (ox + p[0] * s).toFixed(1) + " " + (oz - p[1] * s).toFixed(1); }
+    function d(pts, close) { return pts.map(function (p, i) { return (i ? "L" : "M") + m(p); }).join("") + (close ? "Z" : ""); }
+    var id = "s" + (++uid), bw = Math.max(1.2, (sc.L || 1) * s * 0.86), lift = (-bw * 0.24).toFixed(2);
+    var out = ["<defs>" + gradients(id) + '<clipPath id="' + id + '"><path d="' + d(sc.shape, true) + '"/></clipPath>'];
+    sc.layers.forEach(function (L, i) { if (L.clip) out.push('<clipPath id="' + id + "h" + i + '"><path d="' + d(L.clip, true) + '"/></clipPath>'); });
+    out.push("</defs>");
+    if (!mini) out.push('<rect width="' + W + '" height="' + H + '" fill="url(#' + id + 'bg)"/>');
+    var xs = sc.shape.map(function (p) { return p[0]; }), x0 = ox + Math.min.apply(null, xs) * s, x1 = ox + Math.max.apply(null, xs) * s;
+    out.push('<ellipse cx="' + ((x0 + x1) / 2).toFixed(1) + '" cy="' + (oz + 0.5).toFixed(1) + '" rx="' + ((x1 - x0) / 2 + (mini ? 4 : 10)).toFixed(1) +
+      '" ry="' + (mini ? 2.6 : 5) + '" fill="url(#' + id + 'sh)"/>');
+    out.push('<rect x="' + (pad / 2) + '" y="' + oz.toFixed(1) + '" width="' + (W - pad) + '" height="' + (mini ? 3.5 : 7) + '" rx="' + (mini ? 1.75 : 3.5) +
+      '" fill="url(#' + id + 'bed)"/><line class="pv-bedline" x1="' + (pad / 2 + 2) + '" x2="' + (W - pad / 2 - 2) + '" y1="' + (oz + 0.6).toFixed(1) + '" y2="' + (oz + 0.6).toFixed(1) + '"/>');
+    (sc.marks || []).forEach(function (mk) { if (mk.cls === "pv-sup") out.push('<path class="pv-sup" d="' + d(mk.line) + '"/>'); });
+    out.push('<path class="pv-part" d="' + d(sc.shape, true) + '"/><g clip-path="url(#' + id + ')">');
+    var after = [];
+    sc.layers.forEach(function (L, i) {
+      var k = BEAD[L.cls], path = d(L.pts), el;
+      if (k) el = '<path class="bd bd-' + k + '" stroke-width="' + bw.toFixed(2) + '" d="' + path + '"/>' +
+        '<path class="hl hl-' + k + '" stroke-width="' + (bw * 0.28).toFixed(2) + '" transform="translate(0 ' + lift + ')" d="' + path + '"/>';
+      else el = '<path class="' + L.cls + '" d="' + path + '"/>';
+      if (L.clip) el = '<g clip-path="url(#' + id + "h" + i + ')">' + el + "</g>";
+      if (L.unclipped) after.push(el); else out.push(el);
+    });
+    out.push('</g><path class="pv-outline" d="' + d(sc.shape, true) + '"/>');
+    out = out.concat(after);
+    if (!mini) (sc.marks || []).forEach(function (mk) {
+      if (mk.cls === "pv-sup") return;
+      if (mk.line) {
+        out.push('<path class="' + mk.cls + '" d="' + d(mk.line) + '"/>');
+        if (mk.arrow) {
+          var p1 = mk.line[mk.line.length - 1], p0 = mk.line[mk.line.length - 2], ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), hl = 7 / s;
+          var a1 = [p1[0] - hl * Math.cos(ang - 0.5), p1[1] - hl * Math.sin(ang - 0.5)], a2 = [p1[0] - hl * Math.cos(ang + 0.5), p1[1] - hl * Math.sin(ang + 0.5)];
+          out.push('<path class="pv-arrowhead" d="' + d([a1, p1, a2], true) + '"/>');
+        }
+      }
+      if (mk.text) { var xy = m([mk.x, mk.z]).split(" "); out.push(pill(Number(xy[0]), Number(xy[1]), mk.text, mk.anchor || "middle")); }
+    });
+    return out.join("");
+  }
+  function legendHtml(items) {
+    var col = {"pv-planar": "var(--bead)", "pv-np": "var(--bead-np)", "pv-shell": "var(--bead-shell)", "pv-iron": "var(--accent)", "pv-cut": "var(--warn)"};
+    return (items || []).map(function (it) {
+      var dash = it[0] === "pv-iron" || it[0] === "pv-cut";
+      return '<span><span class="sw' + (dash ? " dash" : "") + '" style="' + (dash ? "border-color:" : "background:") + col[it[0]] + '"></span>' + esc(it[1]) + "</span>";
+    }).join("");
+  }
+
+  // -------------------------------------------------------- clearance diagram
+  function hotend(x, y) {  // a small hotend drawing, nozzle tip at (x, y)
+    var fins = "";
+    for (var f = 0; f < 6; f++) fins += "M" + (x - 11) + " " + (y - 30 - 3 * f) + "h22";
+    return '<g class="hotend"><rect class="he-sink" x="' + (x - 11) + '" y="' + (y - 47) + '" width="22" height="19" rx="2.5"/><path class="he-fin" d="' + fins + '"/>' +
+      '<rect class="he-metal" x="' + (x - 2.5) + '" y="' + (y - 29) + '" width="5" height="7"/>' +
+      '<rect class="he-sock" x="' + (x - 15) + '" y="' + (y - 23) + '" width="30" height="13" rx="4"/>' +
+      '<rect class="he-brass" x="' + (x - 5.5) + '" y="' + (y - 10.5) + '" width="11" height="4" rx="1"/>' +
+      '<path class="he-brass" d="M' + (x - 4.2) + " " + (y - 6.5) + "h8.4l-2.6 6.5h-3.2z" + '"/></g>';
+  }
+  function arcLabel(tipX, tipY, ang, side, r, text) {  // angle arc from the bed up to `ang` on one side
+    var a = rad(clamp(ang, 1, 90)), sx = side > 0 ? 1 : -1;
+    var x1 = tipX + sx * r, y1 = tipY, x2 = tipX + sx * r * Math.cos(a), y2 = tipY - r * Math.sin(a);
+    var la = a / 2, lx = tipX + sx * (r + 16) * Math.cos(la), ly = tipY - (r + 16) * Math.sin(la) + 4;
+    return '<path class="pv-arc" d="M' + x1.toFixed(1) + " " + y1 + "A" + r + " " + r + " 0 0 " + (side > 0 ? 0 : 1) + " " + x2.toFixed(1) + " " + y2.toFixed(1) + '"/>' +
+      pill(lx, ly, text, side > 0 ? "start" : "end");
+  }
+  function frame(id, tipY) {
+    return "<defs>" + gradients(id) + '</defs><rect width="240" height="150" fill="url(#' + id + 'bg)"/>' +
+      '<rect x="6" y="' + tipY + '" width="228" height="7" rx="3.5" fill="url(#' + id + 'bed)"/>';
+  }
+  function profileDiagram(svg, prof, axis, gantry, sPos, sNeg, labPos, labNeg) {
+    var tipX = 120, tipY = 128, id = "d" + (++uid), parts = [frame(id, tipY)], ext = prof[axis], zs = prof.z, wmax = 10, zmax = 10;
+    ext.forEach(function (e, i) { if (e) { wmax = Math.max(wmax, Math.abs(e[0]), Math.abs(e[1])); zmax = Math.max(zmax, zs[i]); } });
+    var k = Math.min(104 / Math.min(wmax, 90), 108 / Math.min(Math.max(zmax, gantry || 0) + 2.5, 70));
+    function P(x, z) { return (tipX + clamp(x, -112 / k, 112 / k) * k).toFixed(1) + " " + (tipY - z * k).toFixed(1); }
+    var d = "", runs = [], cur = null;  // one outline per run of bands without gaps
+    ext.forEach(function (e, i) { if (!e || zs[i] * k > 124) { if (cur) runs.push(cur); cur = null; return; } (cur = cur || []).push(i); });
+    if (cur) runs.push(cur);
+    runs.forEach(function (ids) {
+      var right = [], left = [];
+      ids.forEach(function (i) {
+        var e = ext[i], z0 = zs[i], z1 = Math.min(i + 1 < zs.length ? zs[i + 1] : zs[i] + 2.5, 124 / k);
+        right.push(P(e[1], z0), P(e[1], z1)); left.unshift(P(e[0], z1), P(e[0], z0));
+      });
+      d += "M" + right.concat(left).join("L") + "Z";
+    });
+    parts.push('<path class="pv-env" fill="url(#' + id + 'env)" d="' + d + '"/>');
+    if (gantry > 0 && gantry * k < 124) {
+      var gy = (tipY - gantry * k).toFixed(1);
+      parts.push('<line class="pv-gantry" x1="8" x2="232" y1="' + gy + '" y2="' + gy + '"/>' + pill(14, Number(gy) - 6, "gantry " + fmt(gantry, 1) + " mm", "start"));
+    }
+    [[sPos, 1], [sNeg, -1]].forEach(function (sl) {
+      var ang = rad(sl[0]), r = 112 / k;
+      parts.push('<path class="pv-allow" d="M' + P(0, 0) + "L" + P(sl[1] * r * Math.cos(ang), r * Math.sin(ang)) + '"/>');
+    });
+    parts.push('<path class="he-tip" d="M' + tipX + " " + tipY + "l-4 -7h8z" + '"/>');
+    parts.push('<text class="pv-side" x="232" y="' + (tipY + 19) + '" text-anchor="end">' + esc(labPos) + '</text><text class="pv-side" x="8" y="' + (tipY + 19) + '">' + esc(labNeg) + "</text>");
+    svg.innerHTML = parts.join("");
+  }
+  function diagram(svg, title, aPos, aNeg, R, gantry, sPos, sNeg, labPos, labNeg, measured, nh) {
+    var tipX = 120, tipY = 128, id = "d" + (++uid), parts = [frame(id, tipY)];
+    if (!(R > 0)) {
+      svg.innerHTML = parts.join("") + hotend(tipX, tipY) + pill(120, 60, "No head model: collision check off", "middle");
+      return;
+    }
+    var span = Math.max(R, gantry || 0, 10), k = Math.min(108 / span, 100 / R);
+    function P(x, z) { return (tipX + x * k).toFixed(1) + " " + (tipY - z * k).toFixed(1); }
+    var a0 = rad(clamp(aPos, 1, 90)), a1 = rad(180 - clamp(aNeg, 1, 90)), env;
+    nh = Math.min(Math.max(nh || 0, 0), R * 0.9);
+    if (nh > 0) {  // the nozzle below the heater, then the measured envelope above it
+      var rn = 0.3 + nh * Math.tan(rad(35)), cneg = rad(clamp(aNeg, 1, 90));
+      var xr = Math.max(rn, nh / Math.tan(a0)), xl = Math.max(rn, nh / Math.tan(cneg));
+      env = [P(-0.3, 0), P(0.3, 0), P(rn, nh), P(xr, nh)];
+      for (var k = 0; k <= 48; k++) { var tt = a0 + (a1 - a0) * k / 48; env.push(P(R * Math.cos(tt), R * Math.sin(tt))); }
+      env.push(P(-xl, nh), P(-rn, nh));
+    } else {
+      env = [P(0, 0)];
+      for (var i2 = 0; i2 <= 48; i2++) { var t2 = a0 + (a1 - a0) * i2 / 48; env.push(P(R * Math.cos(t2), R * Math.sin(t2))); }
+    }
+    parts.push('<path class="pv-env" fill="url(#' + id + 'env)" d="M' + env.join("L") + 'Z"/>');
+    if (gantry > 0) {
+      var gy = (tipY - gantry * k).toFixed(1);
+      parts.push('<line class="pv-gantry" x1="8" x2="232" y1="' + gy + '" y2="' + gy + '"/>' + pill(14, Number(gy) - 6, "gantry " + fmt(gantry, 1) + " mm", "start"));
+    }
+    [[sPos, 1], [sNeg, -1]].forEach(function (sl) {
+      if (sl[0] == null) return;
+      var r = Math.min(R, 115 / k), ang = rad(sl[0]);
+      parts.push('<path class="pv-allow" d="M' + P(0, 0) + "L" + P(sl[1] * r * Math.cos(ang), r * Math.sin(ang)) + '"/>');
+    });
+    parts.push(hotend(tipX, tipY));
+    parts.push(arcLabel(tipX, tipY, aPos, 1, 30, fmt(aPos, 0) + DEG) + arcLabel(tipX, tipY, aNeg, -1, 30, fmt(aNeg, 0) + DEG));
+    parts.push(pill(tipX, Math.max(16, tipY - R * k - 6), (measured ? "radius " : "reach ") + fmt(R, 0) + " mm", "middle"));
+    parts.push('<text class="pv-side" x="232" y="' + (tipY + 19) + '" text-anchor="end">' + esc(labPos) + '</text><text class="pv-side" x="8" y="' + (tipY + 19) + '">' + esc(labNeg) + "</text>");
+    svg.innerHTML = parts.join("");
+  }
+
+  // ------------------------------------------------------------ tabs and rendering
+  var tab = "layers";
+  try { tab = localStorage.getItem("np-tab") || "layers"; } catch (e) {}
+  var toolFrame = null, toolListeners = [];
+  window.__npTool = {send: function (m) { send({cmd: "tool", msg: m}); }, listen: function (cb) { toolListeners.push(cb); }};
+  function sizeTool() {
+    if (!toolFrame) return;
+    if (toolFrame.closest(".tab").hidden) return;
+    var top = toolFrame.getBoundingClientRect().top;
+    var foot = document.querySelector("footer").offsetHeight || 0;
+    toolFrame.style.height = Math.max(420, window.innerHeight - top - foot - 8) + "px";
+  }
+  function openTool(html) {
+    var shim = '<script>window.orca={postMessage:function(m){parent.__npTool.send(m);},onMessage:function(cb){parent.__npTool.listen(cb);}};<\/script>';
+    toolListeners = [];
+    toolFrame = document.createElement("iframe");
+    toolFrame.title = "Cut planes";
+    toolFrame.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (h) { return h + shim; }) : shim + html;
+    toolFrame.addEventListener("load", linkToolSave);
+    $("toolHost").textContent = ""; $("toolHost").appendChild(toolFrame); $("toolLoading").hidden = true;
+    sizeTool();
+  }
+  // the tool's own Save bar is hidden; the page's bar shows its Save and status (same place as on the other tabs)
+  function toolDoc() { try { return toolFrame && toolFrame.contentDocument; } catch (e) { return null; } }
+  function syncToolSave() {
+    var d = toolDoc(), b = d && d.getElementById("save"), st = d && d.getElementById("status");
+    $("toolSave").disabled = !b || b.disabled;
+    var t = st ? st.textContent : "", c = st ? st.className : "";
+    $("toolStatus").textContent = /dirty/.test(c) ? "Unsaved changes: press Save" : t;
+    $("toolStatus").className = /dirty|bad/.test(c) ? "bad" : /ok/.test(c) ? "ok" : "";
+  }
+  function linkToolSave() {
+    var d = toolDoc();
+    if (!d) return;
+    var css = d.createElement("style");
+    css.textContent = "footer { display: none !important; } .app { padding-bottom: 12px !important; }";
+    (d.head || d.documentElement).appendChild(css);
+    var foot = d.querySelector("footer");
+    if (foot) try { new MutationObserver(syncToolSave).observe(foot, {subtree: true, childList: true, characterData: true, attributes: true}); } catch (e) {}
+    syncToolSave();
+  }
+  $("toolSave").onclick = function () { var d = toolDoc(), b = d && d.getElementById("save"); if (b && !b.disabled) b.click(); };
+  window.addEventListener("resize", sizeTool);
+  // banners above the tabs come and go: the tool's frame keeps fitting the window (its Save stays in view)
+  try { new ResizeObserver(function () { sizeTool(); }).observe(document.querySelector("main")); } catch (e) {}
+  function showTab(t) {
+    tab = t;
+    var tool = t === "tool" && DOCKED;  // Orca's config dialog has no way to talk to the tool: the explanation only
+    document.body.classList.toggle("tool-open", tool);
+    if (tool) { if (!toolFrame) send({cmd: "tool_page"}); else setTimeout(sizeTool, 0); }
+    document.querySelectorAll("nav.tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === t ? "true" : "false"); });
+    document.querySelectorAll(".tab").forEach(function (p) { p.hidden = p.id !== "tab-" + t; });
+    try { localStorage.setItem("np-tab", t); } catch (e) {}
+  }
+  document.querySelectorAll("nav.tabs button").forEach(function (b) { b.onclick = function () { showTab(b.getAttribute("data-tab")); }; });
+  function renderScope() {
+    var bar = $("scopeBar"); bar.hidden = !DOCKED;
+    bar.querySelectorAll("[data-scope]").forEach(function (b) { b.setAttribute("aria-pressed", (b.getAttribute("data-scope") === "object") === !!scope ? "true" : "false"); });
+    var names = plate.slice(); Object.keys(cfg.objects || {}).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    var sel = $("scopeObj"); sel.hidden = !scope; sel.textContent = "";
+    names.forEach(function (n) { var o = document.createElement("option"); o.value = n;
+      o.textContent = n + (plate.indexOf(n) < 0 ? " (not on the plate)" : "") + ((cfg.objects || {})[n] ? " •" : ""); sel.appendChild(o); });
+    if (scope) sel.value = scope;
+    var mine = Object.keys(own()).length;
+    $("scopeReset").hidden = !scope || !mine;
+    var note = $("scopeNote"); note.hidden = !scope;
+    if (scope) note.textContent = (mine ? "Settings for “" + scope + "” only; the marked ones are its own, the rest follow Global." :
+      "“" + scope + "” follows Global: change anything here to give it its own setting.") +
+      " The print head and limits are the same for every object." + (Object.keys(cfg.objects || {}).length ? "" : "");
+    ["head", "advanced"].forEach(function (t) { document.querySelector('nav.tabs button[data-tab="' + t + '"]').hidden = !!scope; });
+    if (scope && (tab === "head" || tab === "advanced")) showTab("layers");
+  }
+  function setScope(name) {
+    scope = name || "";
+    try { localStorage.setItem("np-scope", scope); } catch (e) {}
+    render();
+  }
+  function render() {
+    renderScope();
+    var m = get("mode") || "off";
+    var box = $("modes"); box.textContent = "";
+    MODES.forEach(function (d) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "mode"; b.setAttribute("aria-pressed", d[0] === m ? "true" : "false");
+      var pic = document.createElementNS("http://www.w3.org/2000/svg", "svg"); pic.setAttribute("viewBox", "0 0 120 50"); pic.setAttribute("aria-hidden", "true");
+      pic.innerHTML = sceneSvg(scene(sceneMode(d[0]), DEFAULTS, true), 120, 50, true);
+      var t = document.createElement("b"); t.textContent = d[1]; var s = document.createElement("span"); s.textContent = d[2];
+      b.appendChild(pic); b.appendChild(t); b.appendChild(s); b.onclick = function () { set("mode", d[0]); render(); changed(); }; box.appendChild(b);
+    });
+    var on = m !== "off";
+    $("modeBox").hidden = !on; $("pickBox").hidden = on;
+    if (on) { $("modeCap").textContent = CAPS[m] || ""; $("modeTip").textContent = TIPS[m] || ""; }
+    fill("modeFields", on ? F[m] : []); fill("moreFields", on ? F[m + "_more"] : []); $("moreBox").hidden = !on || !(F[m + "_more"] || []).length;
+    fill("headFields", F.head); fill("sideFields", F.sides); fill("supportFields", F.supports); fill("limitFields", F.limits);
+    fill("bottomFields", F.bottoms); fill("waveFields", F.waves); fill("bridgeFields", F.bridges);
+    var cp = cfg.cut_planes || {}, objs = Object.keys(cp).filter(function (k) { return cp[k] && (cp[k].planes || []).length; }), n = objs.length;
+    var pn = n ? "Cut planes saved for " + objs.length + " object(s) (" + objs.join(", ") + "): they print in tilted layers unless the mode is Off or an np: modifier says otherwise." : "";
+    $("planesNote").textContent = pn; $("guidePlanes").textContent = pn || "No cut planes saved in this process preset yet.";
+    $("extrasBox").hidden = m !== "planar";
+    if (m === "curved_tops") {  // extras set under Flat + extras that also apply here
+      var on = [];
+      if (num(get("curved_bottoms.shells"), 0) !== 0) on.push("curved bottoms");
+      if (["top", "infill"].indexOf(String(get("waves.mode"))) >= 0) on.push(get("waves.mode") === "top" ? "waves on the top shells" : "waves in the infill");
+      if (get("bridges.enabled")) on.push("catenary bridges");
+      if (on.length) $("modeTip").textContent = TIPS.curved_tops + " Also on (set under Flat + extras): " + on.join(", ") + ".";
+    }
+    drawPictures();
+    $("raw").value = JSON.stringify(cfg, null, 2);
+  }
+  // the tilted mode is mostly cut planes: its picture is the old "segments" one
+  function sceneMode(m) { return m === "tilted" ? "segments" : m; }
+  var lastHead = boot.head || null;
+  function drawPictures() {
+    var c = merge(DEFAULTS, view());  // (the chosen mode's picture is its card: no second one under it)
+    var cl = c.clearance || {}, R = n(cl.envelope_radius, 40), g = n(cl.gantry_height, 0), h = lastHead || {}, nh = n(cl.nozzle_height, 0);
+    var ax = n(cl.angle_xpos, 45), axn = n(cl.angle_xneg, 45), ay = n(cl.angle_ypos, 45), ayn = n(cl.angle_yneg, 45);
+    diagram($("headX"), "X", ax, axn, R, g, R > 0 ? h.slope_xpos : null, R > 0 ? h.slope_xneg : null, "+X right " + fmt(ax, 0) + DEG, fmt(axn, 0) + DEG + " left −X", true, nh);
+    diagram($("headY"), "Y", ay, ayn, R, g, R > 0 ? h.slope_ypos : null, R > 0 ? h.slope_yneg : null, "+Y back " + fmt(ay, 0) + DEG, fmt(ayn, 0) + DEG + " front −Y", true, nh);
+    var wm = (c.waves || {}).mode;
+    $("pvBottoms").innerHTML = sceneSvg(bottomsScene(c), 300, 150, false);
+    $("pvWaves").innerHTML = sceneSvg(wm === "whole" ? wavesScene(c, true) : planarScene(merge(c, wm === "off" ? {waves: {mode: "top"}} : {}), false), 300, 150, false);
+    $("pvBridges").innerHTML = sceneSvg(bridgeScene(c), 300, 150, false);
+    $("pvPlanes").innerHTML = sceneSvg(segmentsScene(c), 300, 170, false);
+    $("wavesCap").textContent = wm === "top" ? "On the top shells: a texture." : wm === "infill" ? "In the sparse infill: layers lock into each other." :
+      wm === "whole" ? "Through the whole object, from the flat base up." : "Off (the picture shows top shells). Top shells: a texture. Sparse infill: stronger layer bonding. Whole object: every layer waves.";
+  }
+  function buildMods() {
+    var t = $("mods"); t.textContent = "";
+    MODS.forEach(function (r) {
+      var tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td"), c = document.createElement("td");
+      var code = document.createElement("code"); code.textContent = r[0]; a.appendChild(code); b.textContent = r[1];
+      var btn = document.createElement("button"); btn.className = "plain"; btn.type = "button"; btn.textContent = "Copy";
+      btn.onclick = function () { copy(r[0]); }; c.appendChild(btn);
+      tr.appendChild(a); tr.appendChild(b); tr.appendChild(c); t.appendChild(tr);
+    });
+  }
+  function copy(text) {
+    var done = function () { status("Copied “" + text + "”: paste it as the modifier's name", "ok"); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallback(); }); return; } } catch (e) {}
+    fallback();
+    function fallback() { var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { status("Select and copy: " + text); } document.body.removeChild(ta); }
+  }
+  var headTimer = null;
+  function unsaved() { return !!(Object.keys(pending).length || rawPending || Object.keys(pendingObj).length || Object.keys(resetObj).length); }
+  function changed() {
+    $("raw").value = JSON.stringify(cfg, null, 2); drawPictures(); clearTimeout(headTimer); headTimer = setTimeout(askHead, 250);
+    if (DOCKED && unsaved()) { status("Unsaved changes: press Save", "bad"); $("save").disabled = false; }
+    renderScope();
+  }
+  function flush() {
+    if (rawPending) { send({cmd: "save", config: rawPending}); rawPending = null; pending = {}; pendingObj = {}; resetObj = {}; return true; }
+    if (!unsaved()) return false;
+    var msg = {cmd: "save"};
+    if (Object.keys(pending).length) msg.changes = pending;
+    var names = Object.keys(pendingObj).concat(Object.keys(resetObj).filter(function (n) { return !pendingObj[n]; }));
+    if (names.length) {
+      msg.objects = {};
+      names.forEach(function (n) { msg.objects[n] = {changes: pendingObj[n] || {}}; if (resetObj[n]) msg.objects[n].reset = true; });
+    }
+    send(msg); pending = {}; pendingObj = {}; resetObj = {};
+    return true;
+  }
+  function typing() { var a = document.activeElement; return !!a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
+  function takeStored(c) {  // what is stored now, from Orca, with the changes not sent yet on top
+    if (!c) return;
+    cfg = c;
+    Object.keys(pending).forEach(function (k) { put(cfg, k, pending[k]); });
+    if (typeof cfg.objects !== "object" || cfg.objects === null) cfg.objects = {};
+    Object.keys(resetObj).forEach(function (n) { delete cfg.objects[n]; });
+    Object.keys(pendingObj).forEach(function (n) { var o = cfg.objects[n] = cfg.objects[n] || {};
+      Object.keys(pendingObj[n]).forEach(function (k) { put(o, k, pendingObj[n][k]); }); });
+    $("raw").value = JSON.stringify(cfg, null, 2);
+    if (typing()) { syncInputs(); stale = true; } else { stale = false; render(); }
+  }
+  function askHead() { send({cmd: "head", clearance: cfg.clearance || {}}); }
+  function showHead(h) {
+    lastHead = h; drawPictures();
+    if (!h) { $("headSummary").textContent = "Envelope radius 0: no head check."; return; }
+    $("headSummary").textContent = "Your head follows slopes up to " + h.slope_xpos + "° to the right, " + h.slope_xneg + "° to the left, " +
+      h.slope_ypos + "° to the back, " + h.slope_yneg + "° to the front, " + h.slope_min + "° on the diagonals (1° safety on each angle)." +
+      (h.gantry ? " Gantry at " + h.gantry + " mm." : "");
+  }
+  function status(t, cls) { var s = $("status"); s.textContent = t; s.className = cls || ""; }
+  function send(m) { try { if (host.postMessage) host.postMessage(m); } catch (e) {} }
+  function onMessage(m) {
+    if (typeof m === "string") { try { m = JSON.parse(m); } catch (e) { return; } }
+    if (!m) return;
+    if (m.type === "slice_status") { showRun(m.status); if (m.selected != null) $("pipe").hidden = !DOCKED || m.selected !== false; return; }
+    if (m.type === "pipeline") {
+      $("pipe").hidden = !DOCKED || m.selected !== false; setTimeout(sizeTool, 0);
+      if (m.message) status(m.message, m.ok === false ? "bad" : "ok");
+      return;
+    }
+    if (m.type === "stored" && m.selected != null) $("pipe").hidden = !DOCKED || m.selected !== false;
+    if (m.type === "stored") {
+      status(m.ok ? m.message + ". Press Slice plate." : "Not saved: " + m.message, m.ok ? "ok" : "bad");
+      if (m.ok && m.config) takeStored(m.config);
+    }
+    else if (m.type === "config") takeStored(m.config);
+    else if (m.type === "head") showHead(m.summary);
+    else if (m.type === "plate_objects") { plate = (m.names || []).slice(); renderScope(); }
+    else if (m.type === "tool_page") { if (!toolFrame) openTool(String(m.html || "")); }
+    else if (m.type === "tool") toolListeners.slice().forEach(function (cb) { try { cb(m.msg); } catch (e) {} });
+    else if (m.type === "messages") $("msgs").textContent = (m.messages || []).slice().reverse().join("\n\n") || "No messages yet.";
+  }
+  $("scopeBar").querySelectorAll("[data-scope]").forEach(function (b) {
+    b.onclick = function () {
+      if (b.getAttribute("data-scope") === "global") { setScope(""); return; }
+      var names = plate.concat(Object.keys(cfg.objects || {}));
+      var last = ""; try { last = localStorage.getItem("np-scope") || ""; } catch (e) {}
+      if (!names.length) { status("No objects on the plate yet", "bad"); return; }
+      setScope(names.indexOf(last) >= 0 ? last : names[0]);
+    };
+  });
+  $("scopeObj").onchange = function () { setScope($("scopeObj").value); };
+  $("scopeReset").onclick = function () {
+    if (!scope) return;
+    if (cfg.objects) delete cfg.objects[scope];
+    delete pendingObj[scope]; resetObj[scope] = true;
+    render(); changed();
+  };
+  var MODE_NAMES = {off: "Off (flat)", planar: "flat + extras", curved_tops: "curved tops", tilted: "tilted layers",
+    conical: "conical", conformal: "conformal", waves: "waves"};
+  function showRun(st) {  // what the last slice did, so it's clear whether the plugin ran
+    setTimeout(sizeTool, 0);
+    var el = $("lastRun"); if (!DOCKED || !st) { el.hidden = true; return; }
+    var objs = st.objects || [];
+    el.hidden = false;
+    if (!objs.length) { el.className = "lastrun none"; el.textContent = "Last slice: Orca hasn't run Non-planar since it started. Press Slice plate."; return; }
+    el.className = "lastrun";
+    el.textContent = "Last slice: " + objs.map(function (o) {
+      return o.name + " — " + (MODE_NAMES[o.mode] || o.mode) + (o.mode === "tilted" && o.planes ? ", " + o.planes + " cut plane" + (o.planes > 1 ? "s" : "") : "");
+    }).join("; ") + (st.gcode ? ". G-code done at " + st.gcode.time + " (" + st.gcode.summary + ")." : ".");
+  }
+  $("pipeSelect").onclick = function () { send({cmd: "select"}); status("Selecting…"); };
+  $("save").onclick = function () {
+    if (host.saveConfig && boot.dialog) { host.saveConfig(cfg); status("Saved", "ok"); return; }
+    status(flush() ? "Saving…" : "Nothing changed since the last save", "");
+  };
+  document.addEventListener("focusout", function () { setTimeout(function () { if (stale && !typing()) { stale = false; render(); } }, 0); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && DOCKED) send({cmd: "refresh"}); });
+  window.addEventListener("focus", function () { if (DOCKED) send({cmd: "refresh"}); });
+  $("defaults").onclick = function () {
+    if (boot.dialog) { var keep = {mode: cfg.mode, cut_planes: cfg.cut_planes, clearance: cfg.clearance}; cfg = JSON.parse(JSON.stringify(defaults));
+      Object.keys(keep).forEach(function (k) { if (keep[k] !== undefined) cfg[k] = keep[k]; }); render(); status("Defaults restored; press Save"); return; }
+    send({cmd: "defaults"});
+  };
+  $("applyRaw").onclick = function () {
+    try { cfg = JSON.parse($("raw").value); render(); pending = {};
+      if (DOCKED) rawPending = JSON.parse(JSON.stringify(cfg));
+      changed(); status("JSON applied; press Save", "ok");
+    } catch (e) { status("JSON: " + e.message, "bad"); }
+  };
+  $("where").textContent = boot.preset ? "Save stores them in the process preset “" + boot.preset + "” (and with the project). " +
+    "To keep them for new projects too, save the preset in Orca (the disk icon beside its name)." :
+    (boot.dialog ? "Saved as the plugin's default settings." : "");
+  if (host.onMessage) host.onMessage(onMessage);
+  if (boot.dialog && host.getConfig) {  // Orca's config dialog: its own bridge has the settings being edited
+    try {
+      var got = host.getConfig(), use = function (c) { if (c) { cfg = typeof c === "string" ? JSON.parse(c) : c; render(); } };
+      if (got && typeof got.then === "function") got.then(use); else use(got);
+    } catch (e) {}
+  }
+  $("build").textContent = boot.build || "";
+  buildMods(); render(); showHead(boot.head);
+  $("pipe").hidden = !DOCKED || boot.selected !== false;
+  if (!DOCKED) $("toolLoading").textContent = "The Cut planes tool itself runs beside the plate: press Space and run Non-planar settings (its Cut planes tab) or Cut planes.";
+  $("toolHelp").addEventListener("toggle", function () { setTimeout(sizeTool, 0); });
+  showTab(["layers", "head", "tool", "advanced"].indexOf(tab) >= 0 ? tab : "layers");
+  if (boot.messages) onMessage({type: "messages", messages: boot.messages});
+  send({cmd: "hello"});
+  window.__np = {cfg: function () { return cfg; }, onMessage: onMessage, set: set, render: render, showTab: showTab};
+})();
+</script>
+</body></html>

@@ -8,6 +8,8 @@ Non-planar printing for **stock OrcaSlicer 2.5+**, as a slicing-pipeline plugin:
 - **Conical** and **conformal** layers, **waves**, **curved bottoms** and **catenary bridges**.
 - Every mode is checked against **your print head's measured clearance**.
 
+**Get it on OrcaSlicer's plugin hub: [Non-planar](https://cloud.orcaslicer.com/app/plugins/plugin-hub/303b49b9-6419-4c2e-87d3-ff3f7a895732)**, or install the file from this repository (below).
+
 Bambu Lab A1 owners: start with the **[A1 guide](A1-GUIDE.txt)** (set-up, head clearance with and without the part
 fan, settings per mode). Thirteen **[test models](test-kit/)** come with the settings to try.
 
@@ -21,6 +23,9 @@ the print head measured as one clearance angle per side), both AGPL-3.0. The cod
 comparison with both found no copied code.
 
 ## Install
+
+**From OrcaSlicer's plugin hub:** open the [Non-planar plugin page](https://cloud.orcaslicer.com/app/plugins/plugin-hub/303b49b9-6419-4c2e-87d3-ff3f7a895732) and add it to your OrcaSlicer, then
+go on at step 4. **Or by hand:**
 
 1. OrcaSlicer **2.5.0 or newer**, in **Advanced** mode.
 2. Download [`nonplanar_orca_plugin.py`](nonplanar_orca_plugin.py) (on GitHub: *Download raw file*).

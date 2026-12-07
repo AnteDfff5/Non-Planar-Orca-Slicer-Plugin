@@ -107,9 +107,9 @@ the extras work; the head check keeps the rest flat or warns. (test-kit/, import
   6  05-leaning-column.stl      Cut planes > Find leaning branches                    automatic cut, 30 deg lean
   7  04-y-branches.stl          Cut plane: Z 11, flat; both parts: own lean           two leans from one plane
   8  08-slope-ladder.stl        Curved tops, steepest slope 40                        checks your head angles
-  9  12-upside-down-l.stl       Tilted layers; cut plane Z 24, phi +20 (towards the    tilted arm over flat support;
-     (60 x 30 x 60, arm +X,     arm); Support normal or tree; optional: interface =   with filament 2: one change
-     underside at 30 mm)        filament 2 + prime tower                              pair, primed on the tower
+  9  12-upside-down-l.stl       Tilted layers; cut plane Z 12, phi +20 (towards the    tilted arm over flat support;
+     (30 x 15 x 30, arm +X,     arm); Support normal or tree; optional: interface =   with filament 2: one change
+     underside at 15 mm)        filament 2 + prime tower                              pair, primed on the tower
   10 13-wavy-plate.stl          Conformal, Steepest layer slope 25                    layers morph into an 8-lobe
      (50 mm round, waves to                                                           wavy top; steeper than 25
      2.5 mm, ~38 deg)                                                                 ends in steps (reported)
